@@ -1,17 +1,14 @@
-from pydantic import BaseModel
-from typing import Optional, List, Dict, Any
+"""Backward-compatible schema exports for legacy per-port services."""
 
-class ConversationMessage(BaseModel):
-    role: str  # 'user' or 'assistant'
-    content: str
+import sys
+from pathlib import Path
 
-class ChatRequest(BaseModel):
-    prompt: str
-    instructions: Optional[str] = "You are a helpful assistant. Understand the user message context. If user is asking for explanations, provide detailed answers."
-    conversationHistory: Optional[List[ConversationMessage]] = []
-    userName: Optional[str] = None
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-class ChatResponse(BaseModel):
-    response: str
-    model: str
-    
+from multimind.schemas import (  # noqa: F401,E402
+    ChatRequest,
+    ChatResponse,
+    ConversationMessage,
+)

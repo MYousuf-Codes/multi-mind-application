@@ -1,29 +1,16 @@
 @echo off
-REM Start all backend services for Windows
-echo Starting MultiMind Backend Services...
+REM Start the unified MultiMind development server.
+REM This serves both the frontend and the /api routes on port 8000.
+setlocal
 
-REM Change to backend directory
-cd backend
+if not exist ".env" (
+    echo [!] No .env file found.
+    echo     Copy .env.example to .env and add provider keys.
+    echo.
+)
 
-REM Start each service in separate command prompt windows
-echo Starting Gemini service on port 8001...
-start "Gemini Service" cmd /k "python gemini_llm.py"
+echo Starting MultiMind on http://localhost:8000 ...
+python dev_server.py
 
-echo Starting ChatGPT service on port 8002...
-start "ChatGPT Service" cmd /k "python chatgpt_llm.py"
-
-echo Starting Claude service on port 8003...
-start "Claude Service" cmd /k "python claude_llm.py"
-
-echo Starting Grok service on port 8004...
-start "Grok Service" cmd /k "python grok_llm.py"
-
-echo.
-echo All services are starting in separate windows!
-echo Gemini: http://localhost:8001
-echo ChatGPT: http://localhost:8002
-echo Claude: http://localhost:8003
-echo Grok: http://localhost:8004
-echo.
-echo Press any key to exit this window...
-pause > nul
+endlocal
+pause

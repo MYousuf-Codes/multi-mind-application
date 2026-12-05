@@ -1,25 +1,12 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+"""Vercel entry point: aggregate service health and model metadata."""
 
-app = FastAPI()
+import sys
+from pathlib import Path
 
-# Add CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-@app.get("/")
-def read_root():
-    return {"message": "MultiMind API is running"}
+from multimind.routers import create_index_app  # noqa: E402
 
-@app.get("/health")
-def health_check():
-    return {"status": "healthy", "service": "multimind-api"}
-
-# This is the main handler for Vercel
-def handler(request):
-    return app(request)
+app = create_index_app()

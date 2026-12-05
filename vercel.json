@@ -3,7 +3,10 @@
   "builds": [
     {
       "src": "api/*.py",
-      "use": "@vercel/python"
+      "use": "@vercel/python",
+      "config": {
+        "includeFiles": ["multimind/**"]
+      }
     },
     {
       "src": "frontend/**/*",
@@ -12,24 +15,24 @@
   ],
   "routes": [
     {
-      "src": "/api/gemini/health",
-      "dest": "/api/gemini?health=true"
+      "src": "/api/(gemini|deepseek|gptoss|llama)/health",
+      "dest": "/api/$1?health=true"
     },
     {
-      "src": "/api/chatgpt/health", 
-      "dest": "/api/chatgpt?health=true"
-    },
-    {
-      "src": "/api/claude/health",
-      "dest": "/api/claude?health=true"
-    },
-    {
-      "src": "/api/grok/health",
-      "dest": "/api/grok?health=true"
-    },
-    {
-      "src": "/api/(gemini|chatgpt|claude|grok)",
+      "src": "/api/(gemini|deepseek|gptoss|llama)",
       "dest": "/api/$1"
+    },
+    {
+      "src": "/api/enhance",
+      "dest": "/api/enhance"
+    },
+    {
+      "src": "/api/byok",
+      "dest": "/api/byok"
+    },
+    {
+      "src": "/api/health",
+      "dest": "/api/index"
     },
     {
       "src": "/",
@@ -40,7 +43,11 @@
       "dest": "/frontend/chat.html"
     },
     {
-      "src": "/(.*\\.(css|js|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot))",
+      "src": "/keys",
+      "dest": "/frontend/keys.html"
+    },
+    {
+      "src": "/(.*\\.(css|js|png|jpg|jpeg|gif|svg|ico|webp|woff|woff2|ttf|eot))",
       "dest": "/frontend/$1"
     },
     {

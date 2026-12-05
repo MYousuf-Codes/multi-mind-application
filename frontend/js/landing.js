@@ -1,273 +1,393 @@
-// Modern Landing Page JavaScript
+/* MultiMind landing page behaviour.
+ *
+ * Dependency-free enhancements:
+ *   - sticky header state
+ *   - accessible mobile navigation
+ *   - scroll reveal (disabled for reduced motion)
+ *   - one FAQ item open at a time
+ *   - current year in the footer
+ *   - animated, illustrative comparison demo in the hero
+ *
+ * The hero demo is a visual product demonstration built with sample content.
+ * It never makes a network request and is labelled as a product preview.
+ */
 
-// Smooth scrolling for navigation links
-document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-    anchor.addEventListener('click', function (e) {
-        e.preventDefault();
-        const target = document.querySelector(this.getAttribute('href'));
-        if (target) {
+(function () {
+    'use strict';
+
+    var header = document.getElementById('siteHeader');
+    var menuToggle = document.getElementById('menuToggle');
+    var siteNav = document.getElementById('siteNav');
+    var prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    /* Sticky header ------------------------------------------------------- */
+
+    function updateHeader() {
+        if (!header) return;
+        header.classList.toggle('is-scrolled', window.scrollY > 12);
+    }
+
+    updateHeader();
+    window.addEventListener('scroll', updateHeader, { passive: true });
+
+    /* Mobile navigation --------------------------------------------------- */
+
+    function setMenu(open) {
+        if (!menuToggle || !siteNav) return;
+        siteNav.classList.toggle('is-open', open);
+        menuToggle.classList.toggle('is-open', open);
+        menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    }
+
+    if (menuToggle && siteNav) {
+        menuToggle.addEventListener('click', function () {
+            setMenu(!siteNav.classList.contains('is-open'));
+        });
+
+        siteNav.addEventListener('click', function (event) {
+            if (event.target.closest('a')) setMenu(false);
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') setMenu(false);
+        });
+
+        window.addEventListener('resize', function () {
+            if (window.innerWidth > 900) setMenu(false);
+        });
+    }
+
+    /* Smooth scrolling for in-page links ---------------------------------- */
+
+    document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
+        anchor.addEventListener('click', function (event) {
+            var hash = anchor.getAttribute('href');
+            if (!hash || hash === '#') return;
+
+            var target = document.querySelector(hash);
+            if (!target) return;
+
+            event.preventDefault();
             target.scrollIntoView({
-                behavior: 'smooth',
+                behavior: prefersReducedMotion.matches ? 'auto' : 'smooth',
                 block: 'start'
             });
-        }
-    });
-});
 
-// Navbar scroll effect
-window.addEventListener('scroll', () => {
-    const navbar = document.querySelector('.navbar');
-    if (window.scrollY > 50) {
-        navbar.style.background = 'rgba(10, 10, 10, 0.95)';
-        navbar.style.borderBottom = '1px solid rgba(255, 255, 255, 0.1)';
+            if (history.replaceState) history.replaceState(null, '', hash);
+        });
+    });
+
+    /* Scroll reveal ------------------------------------------------------- */
+
+    var revealItems = document.querySelectorAll('.reveal');
+
+    if (prefersReducedMotion.matches || !('IntersectionObserver' in window)) {
+        revealItems.forEach(function (item) {
+            item.classList.add('is-visible');
+        });
     } else {
-        navbar.style.background = 'rgba(10, 10, 10, 0.8)';
-        navbar.style.borderBottom = '1px solid var(--border)';
-    }
-});
+        var revealObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (!entry.isIntersecting) return;
+                entry.target.classList.add('is-visible');
+                revealObserver.unobserve(entry.target);
+            });
+        }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
 
-// Mobile menu toggle
-const mobileMenuBtn = document.getElementById('mobileMenuBtn');
-const navLinks = document.querySelector('.nav-links');
-
-if (mobileMenuBtn) {
-    mobileMenuBtn.addEventListener('click', () => {
-        navLinks.classList.toggle('active');
-        mobileMenuBtn.classList.toggle('active');
-    });
-}
-
-// Intersection Observer for animations
-const observerOptions = {
-    threshold: 0.1,
-    rootMargin: '0px 0px -50px 0px'
-};
-
-const observer = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-        if (entry.isIntersecting) {
-            entry.target.classList.add('animate-in');
-        }
-    });
-}, observerOptions);
-
-// Observe elements for animation
-document.querySelectorAll('.feature-card, .pricing-card').forEach(el => {
-    observer.observe(el);
-});
-
-// Hero title fade-in animation
-window.addEventListener('load', () => {
-    const heroTitle = document.querySelector('.hero-title');
-    if (heroTitle) {
-        heroTitle.style.opacity = '0';
-        heroTitle.style.transform = 'translateY(20px)';
-        heroTitle.style.transition = 'all 1s ease-out';
-        
-        setTimeout(() => {
-            heroTitle.style.opacity = '1';
-            heroTitle.style.transform = 'translateY(0)';
-        }, 300);
-    }
-});
-
-// Particle animation for background
-function createParticle() {
-    const particle = document.createElement('div');
-    particle.className = 'particle';
-    particle.style.cssText = `
-        position: absolute;
-        width: 2px;
-        height: 2px;
-        background: rgba(0, 212, 170, 0.5);
-        border-radius: 50%;
-        pointer-events: none;
-        animation: particleFloat 4s linear infinite;
-    `;
-    
-    particle.style.left = Math.random() * 100 + '%';
-    particle.style.animationDelay = Math.random() * 4 + 's';
-    
-    document.querySelector('.animated-background').appendChild(particle);
-    
-    setTimeout(() => {
-        particle.remove();
-    }, 4000);
-}
-
-// Create particles periodically
-setInterval(createParticle, 300);
-
-// Add particle animation keyframes to document
-const style = document.createElement('style');
-style.textContent = `
-    @keyframes particleFloat {
-        0% {
-            transform: translateY(100vh) rotate(0deg);
-            opacity: 0;
-        }
-        10% {
-            opacity: 1;
-        }
-        90% {
-            opacity: 1;
-        }
-        100% {
-            transform: translateY(-100px) rotate(360deg);
-            opacity: 0;
-        }
-    }
-    
-    .animate-in {
-        animation: slideUp 0.6s ease-out forwards;
-    }
-    
-    @keyframes slideUp {
-        from {
-            opacity: 0;
-            transform: translateY(30px);
-        }
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-    
-    .nav-links.active {
-        display: flex;
-        position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
-        background: rgba(10, 10, 10, 0.95);
-        backdrop-filter: blur(20px);
-        flex-direction: column;
-        padding: 2rem;
-        border-bottom: 1px solid var(--border);
-    }
-    
-    .mobile-menu-btn.active span:nth-child(1) {
-        transform: rotate(45deg) translate(5px, 5px);
-    }
-    
-    .mobile-menu-btn.active span:nth-child(2) {
-        opacity: 0;
-    }
-    
-    .mobile-menu-btn.active span:nth-child(3) {
-        transform: rotate(-45deg) translate(7px, -6px);
-    }
-    
-    @media (max-width: 768px) {
-        .nav-links {
-            display: none;
-        }
-    }
-`;
-document.head.appendChild(style);
-
-// Button click effects
-document.querySelectorAll('.btn').forEach(btn => {
-    btn.addEventListener('click', function(e) {
-        const ripple = document.createElement('span');
-        const rect = this.getBoundingClientRect();
-        const size = Math.max(rect.width, rect.height);
-        const x = e.clientX - rect.left - size / 2;
-        const y = e.clientY - rect.top - size / 2;
-        
-        ripple.style.cssText = `
-            position: absolute;
-            width: ${size}px;
-            height: ${size}px;
-            left: ${x}px;
-            top: ${y}px;
-            background: rgba(255, 255, 255, 0.3);
-            border-radius: 50%;
-            transform: scale(0);
-            animation: ripple 0.6s linear;
-            pointer-events: none;
-        `;
-        
-        this.style.position = 'relative';
-        this.style.overflow = 'hidden';
-        this.appendChild(ripple);
-        
-        setTimeout(() => {
-            ripple.remove();
-        }, 600);
-    });
-});
-
-// Add ripple animation
-const rippleStyle = document.createElement('style');
-rippleStyle.textContent = `
-    @keyframes ripple {
-        to {
-            transform: scale(4);
-            opacity: 0;
-        }
-    }
-`;
-document.head.appendChild(rippleStyle);
-
-// Performance optimization: Throttle scroll events
-function throttle(func, limit) {
-    let inThrottle;
-    return function() {
-        const args = arguments;
-        const context = this;
-        if (!inThrottle) {
-            func.apply(context, args);
-            inThrottle = true;
-            setTimeout(() => inThrottle = false, limit);
-        }
-    };
-}
-
-// Apply throttling to scroll event
-window.addEventListener('scroll', throttle(() => {
-    // Parallax effect for orbs
-    const scrolled = window.pageYOffset;
-    const orbs = document.querySelectorAll('.gradient-orb');
-    
-    orbs.forEach((orb, index) => {
-        const speed = 0.5 + (index * 0.1);
-        orb.style.transform = `translateY(${scrolled * speed}px)`;
-    });
-}, 16));
-
-// Pricing toggle functionality
-const pricingToggle = document.getElementById('pricingToggle');
-const monthlyPrices = document.querySelectorAll('.monthly-price');
-const yearlyPrices = document.querySelectorAll('.yearly-price');
-const yearlySavings = document.querySelectorAll('.yearly-savings');
-
-if (pricingToggle) {
-    pricingToggle.addEventListener('change', function() {
-        const isYearly = this.checked;
-        
-        monthlyPrices.forEach(price => {
-            price.classList.toggle('hidden', isYearly);
+        revealItems.forEach(function (item) {
+            revealObserver.observe(item);
         });
-        
-        yearlyPrices.forEach(price => {
-            price.classList.toggle('hidden', !isYearly);
+    }
+
+    /* FAQ ----------------------------------------------------------------- */
+
+    var faqItems = document.querySelectorAll('.faq-list details');
+    faqItems.forEach(function (item) {
+        item.addEventListener('toggle', function () {
+            if (!item.open) return;
+            faqItems.forEach(function (other) {
+                if (other !== item) other.open = false;
+            });
         });
-        
-        yearlySavings.forEach(savings => {
-            savings.classList.toggle('hidden', !isYearly);
-        });
-        
-        // Update toggle labels
-        const toggleLabels = document.querySelectorAll('.toggle-label');
-        toggleLabels.forEach((label, index) => {
-            if (index === 0) {
-                label.style.color = isYearly ? 'var(--text-muted)' : 'var(--text-primary)';
-            } else {
-                label.style.color = isYearly ? 'var(--text-primary)' : 'var(--text-muted)';
+    });
+
+    /* Hero demonstration -------------------------------------------------- */
+
+    var heroDemo = document.getElementById('heroDemo');
+
+    if (heroDemo) {
+        initHeroDemo(heroDemo);
+    }
+
+    function initHeroDemo(root) {
+        var typed = document.getElementById('demoTyped');
+        var status = document.getElementById('demoStatus');
+        var send = document.getElementById('demoSend');
+        var grid = document.getElementById('demoGrid');
+        var empty = document.getElementById('demoEmpty');
+        var done = document.getElementById('demoDone');
+        var panels = Array.prototype.slice.call(root.querySelectorAll('[data-demo-panel]'));
+
+        if (!typed || !status || !grid || !panels.length) return;
+
+        var prompt = 'Explain vector databases for a product manager, with one practical example.';
+
+        var sample = {
+            gemini: {
+                think: 420,
+                speed: 30,
+                time: '2.4s',
+                text: 'Vector databases store the meaning of text as embeddings, so search finds close ideas instead of exact words. Example: support search that surfaces "locked out of my account" for "can\u2019t reset password."'
+            },
+            deepseek: {
+                think: 680,
+                speed: 34,
+                time: '3.1s',
+                text: 'They index embeddings and rank items by similarity at scale. For a PM: a docs assistant can retrieve the three most relevant help articles before the model writes its answer.'
+            },
+            gptoss: {
+                think: 340,
+                speed: 28,
+                time: '2.8s',
+                text: 'Embed documents once, then query with a vector for nearest neighbours. Product search benefits: "quiet laptop for travel" finds the right devices without those exact keywords.'
+            },
+            llama: {
+                think: 820,
+                speed: 32,
+                time: '2.6s',
+                text: 'Think of a library organised by meaning. Related ideas sit near each other in vector space. Example: an onboarding copilot finds the right policy page even when the question is phrased differently.'
+            }
+        };
+
+        var cycle = 0;
+        var timers = [];
+        var isRunning = false;
+        var doneCount = 0;
+        var inView = true;
+
+        function setStatus(text, state) {
+            status.textContent = '';
+            var dot = document.createElement('i');
+            status.appendChild(dot);
+            status.appendChild(document.createTextNode(' ' + text));
+            status.className = 'demo-status' + (state ? ' ' + state : '');
+        }
+
+        function clearTimers() {
+            timers.forEach(function (timer) {
+                clearTimeout(timer);
+            });
+            timers = [];
+        }
+
+        function reset() {
+            typed.textContent = '';
+            grid.classList.remove('is-active');
+            empty.classList.remove('is-hidden');
+            done.classList.remove('is-visible');
+            root.classList.remove('is-complete', 'is-resetting');
+            send.classList.remove('is-sending', 'is-sent');
+            setStatus('Ready', '');
+            doneCount = 0;
+
+            panels.forEach(function (panel) {
+                panel.classList.remove('is-loading', 'is-streaming', 'is-done');
+                var text = panel.querySelector('.panel-text');
+                var loading = panel.querySelector('.panel-loading');
+                var state = panel.querySelector('.panel-state');
+                if (text) text.textContent = '';
+                if (loading) loading.hidden = false;
+                if (state) state.textContent = 'Thinking';
+            });
+        }
+
+        function pause() {
+            isRunning = false;
+            cycle += 1;
+            clearTimers();
+        }
+
+        function fillStatic() {
+            pause();
+            reset();
+            typed.textContent = prompt;
+            empty.classList.add('is-hidden');
+            grid.classList.add('is-active');
+            done.classList.add('is-visible');
+            root.classList.add('is-complete');
+            setStatus('Comparison complete', 'is-complete');
+
+            panels.forEach(function (panel) {
+                var item = sample[panel.dataset.demoPanel];
+                var text = panel.querySelector('.panel-text');
+                var loading = panel.querySelector('.panel-loading');
+                var state = panel.querySelector('.panel-state');
+                panel.classList.remove('is-loading', 'is-streaming');
+                panel.classList.add('is-done');
+                if (text) text.textContent = item ? item.text : '';
+                if (loading) loading.hidden = true;
+                if (state) state.textContent = item ? item.time : 'Done';
+            });
+        }
+
+        function start() {
+            if (prefersReducedMotion.matches) {
+                fillStatic();
+                return;
+            }
+
+            isRunning = true;
+            cycle += 1;
+            clearTimers();
+            reset();
+
+            var current = cycle;
+
+            function later(fn, ms) {
+                timers.push(window.setTimeout(function () {
+                    if (current !== cycle) return;
+                    fn();
+                }, ms));
+            }
+
+            function finishPanel(panel, item) {
+                panel.classList.remove('is-streaming');
+                panel.classList.add('is-done');
+                var state = panel.querySelector('.panel-state');
+                if (state) state.textContent = item.time;
+                doneCount += 1;
+
+                if (doneCount === panels.length) {
+                    later(function () {
+                        setStatus('Comparison complete', 'is-complete');
+                        done.classList.add('is-visible');
+                        root.classList.add('is-complete');
+                        later(function () {
+                            root.classList.add('is-resetting');
+                            later(function () {
+                                root.classList.remove('is-resetting');
+                                start();
+                            }, 420);
+                        }, 3800);
+                    }, 340);
+                }
+            }
+
+            function streamPanel(panel, item, delay) {
+                var textEl = panel.querySelector('.panel-text');
+                var loading = panel.querySelector('.panel-loading');
+                var state = panel.querySelector('.panel-state');
+
+                panel.classList.add('is-loading');
+                if (state) state.textContent = 'Thinking';
+
+                later(function () {
+                    panel.classList.remove('is-loading');
+                    panel.classList.add('is-streaming');
+                    if (state) state.textContent = 'Writing';
+                    if (loading) loading.hidden = true;
+
+                    var words = item.text.split(' ');
+                    var index = 0;
+
+                    function writeWord() {
+                        if (!textEl) {
+                            finishPanel(panel, item);
+                            return;
+                        }
+                        index += 1;
+                        textEl.textContent = words.slice(0, index).join(' ');
+                        if (index >= words.length) {
+                            finishPanel(panel, item);
+                            return;
+                        }
+                        later(writeWord, item.speed + (index % 3) * 9);
+                    }
+
+                    later(writeWord, 40);
+                }, delay + item.think);
+            }
+
+            function typePrompt(index) {
+                typed.textContent = prompt.slice(0, index);
+                if (index < prompt.length) {
+                    later(function () {
+                        typePrompt(index + 1);
+                    }, index < 8 ? 46 : 16 + (index % 4) * 5);
+                    return;
+                }
+
+                later(function () {
+                    send.classList.add('is-sending');
+                    setStatus('Sending to 4 models', 'is-busy');
+
+                    later(function () {
+                        send.classList.remove('is-sending');
+                        send.classList.add('is-sent');
+                        grid.classList.add('is-active');
+                        empty.classList.add('is-hidden');
+                        setStatus('4 models responding', 'is-busy');
+
+                        panels.forEach(function (panel, panelIndex) {
+                            var item = sample[panel.dataset.demoPanel];
+                            if (!item) return;
+                            streamPanel(panel, item, panelIndex * 260);
+                        });
+                    }, 430);
+                }, 620);
+            }
+
+            later(function () {
+                typePrompt(0);
+            }, 240);
+        }
+
+        if (prefersReducedMotion.matches) {
+            fillStatic();
+        } else {
+            reset();
+            start();
+
+            if ('IntersectionObserver' in window) {
+                var demoObserver = new IntersectionObserver(function (entries) {
+                    var entry = entries[0];
+                    inView = entry.isIntersecting;
+                    if (!inView) {
+                        pause();
+                    } else if (!isRunning) {
+                        start();
+                    }
+                }, { threshold: 0.06 });
+                demoObserver.observe(root);
+            }
+        }
+
+        function onMotionChange() {
+            if (prefersReducedMotion.matches) {
+                fillStatic();
+            } else if (inView) {
+                start();
+            }
+        }
+
+        if (prefersReducedMotion.addEventListener) {
+            prefersReducedMotion.addEventListener('change', onMotionChange);
+        } else if (prefersReducedMotion.addListener) {
+            prefersReducedMotion.addListener(onMotionChange);
+        }
+
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) {
+                pause();
+            } else if (inView && !prefersReducedMotion.matches) {
+                start();
             }
         });
-    });
-}
+    }
 
-console.log('🚀 MultiMind Landing Page Loaded Successfully!');
+    /* Footer year --------------------------------------------------------- */
+
+    var year = document.getElementById('currentYear');
+    if (year) year.textContent = String(new Date().getFullYear());
+})();

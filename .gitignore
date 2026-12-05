@@ -8,3 +8,30 @@ wheels/
 
 # Virtual environments
 .venv
+venv/
+
+# Environment files
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!.env.example
+
+# Local tooling
+.vercel/
+node_modules/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+coverage/
+*.log
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# QA artifacts
+.qa-screenshots/

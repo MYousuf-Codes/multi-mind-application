@@ -1,2053 +1,1629 @@
-// Chat Memory Management System
-class ChatMemory {
-    constructor() {
-        this.conversations = new Map();
-        this.currentConversationId = null;
-        this.loadConversations();
+/* MultiMind workspace application
+ *
+ * Vanilla JS, no build step. Responsibilities are split into:
+ *   - ConversationStore: local conversation persistence
+ *   - MultiMindWorkspace: rendering, model requests, UI state
+ *
+ * Security notes:
+ *   - Conversation titles and user text are only ever written with textContent.
+ *   - Model Markdown goes through MultiMindMarkdown, which escapes HTML first.
+ *   - All request URLs come from MultiMindConfig (same-origin /api by default).
+ */
+(function () {
+    'use strict';
+
+    var CONFIG = window.MultiMindConfig;
+    var MARKDOWN = window.MultiMindMarkdown;
+
+    if (!CONFIG || !MARKDOWN) {
+        throw new Error('MultiMind configuration failed to load.');
     }
 
-    // Create a new conversation
-    createConversation(title = 'New Chat') {
-        const conversationId = 'conv_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-        const conversation = {
-            id: conversationId,
-            title: title,
+    var API_BASE = CONFIG.apiBase;
+    var MODEL_ORDER = CONFIG.modelOrder;
+    var MODELS = CONFIG.models;
+
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+
+    // Brand marks and colours mirror the landing page product preview exactly.
+    var MODEL_MARKS = {
+        gemini: { mark: 'mark-gemini', brand: '#4285F4', soft: '#eef4ff' },
+        deepseek: { mark: 'mark-deepseek', brand: '#4D6BFE', soft: '#eef1ff' },
+        gptoss: { mark: 'mark-gptoss', brand: '#10A37F', soft: '#eafaf4' },
+        llama: { mark: 'mark-llama', brand: '#0866FF', soft: '#eef4ff' }
+    };
+
+    var STORAGE_KEY = 'multimind_conversations';
+    var CURRENT_KEY = 'multimind_current_conversation';
+    var MAX_PROMPT_CHARS = 8000;
+    var REQUEST_TIMEOUT_MS = 50000;
+    var HEALTH_TIMEOUT_MS = 6000;
+
+    var STATUS_LABELS = {
+        checking: 'Checking',
+        online: 'Online',
+        unconfigured: 'No key',
+        offline: 'Offline',
+        loading: 'Thinking',
+        error: 'Error'
+    };
+
+    function icon(paths, size) {
+        var svg = document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('width', String(size || 14));
+        svg.setAttribute('height', String(size || 14));
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '1.8');
+        svg.setAttribute('aria-hidden', 'true');
+        paths.forEach(function (d) {
+            var path = document.createElementNS(SVG_NS, 'path');
+            path.setAttribute('d', d);
+            svg.appendChild(path);
+        });
+        return svg;
+    }
+
+    // Builds the same circular model mark used throughout the landing page.
+    function createModelMark(key, className) {
+        var meta = MODEL_MARKS[key] || MODEL_MARKS.gemini;
+        var mark = document.createElement('span');
+        mark.className = className || 'model-mark model-mark-sm';
+        mark.style.setProperty('--brand', meta.brand);
+        mark.style.setProperty('--brand-soft', meta.soft);
+        mark.setAttribute('aria-hidden', 'true');
+
+        var svg = document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        var use = document.createElementNS(SVG_NS, 'use');
+        use.setAttribute('href', '#' + meta.mark);
+        svg.appendChild(use);
+        mark.appendChild(svg);
+        return mark;
+    }
+
+    function iconButton(label, paths, className) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'icon-button ' + (className || '');
+        button.setAttribute('aria-label', label);
+        button.title = label;
+        button.appendChild(icon(paths, 15));
+        return button;
+    }
+
+    function formatRelativeDate(value) {
+        var date = new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+
+        var now = new Date();
+        var startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        var startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        var dayDifference = Math.round((startOfToday - startOfDate) / 86400000);
+
+        if (dayDifference === 0) return 'Today';
+        if (dayDifference === 1) return 'Yesterday';
+        if (dayDifference > 1 && dayDifference < 7) return dayDifference + ' days ago';
+        return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
+    /* ----------------------------------------------------------------------
+       Conversation persistence
+       ---------------------------------------------------------------------- */
+
+    function ConversationStore() {
+        this.conversations = {};
+        this.currentId = null;
+        this.load();
+    }
+
+    ConversationStore.prototype.load = function () {
+        try {
+            var raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                var parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    this.conversations = parsed;
+                }
+            }
+            this.currentId = localStorage.getItem(CURRENT_KEY);
+            if (this.currentId && !this.conversations[this.currentId]) {
+                this.currentId = null;
+            }
+        } catch (error) {
+            this.conversations = {};
+            this.currentId = null;
+        }
+    };
+
+    ConversationStore.prototype.save = function () {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(this.conversations));
+            if (this.currentId) {
+                localStorage.setItem(CURRENT_KEY, this.currentId);
+            } else {
+                localStorage.removeItem(CURRENT_KEY);
+            }
+            return true;
+        } catch (error) {
+            return false;
+        }
+    };
+
+    ConversationStore.prototype.create = function () {
+        var id = 'conv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+        this.conversations[id] = {
+            id: id,
+            title: 'New conversation',
             messages: [],
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
         };
-        
-        this.conversations.set(conversationId, conversation);
-        this.currentConversationId = conversationId;
-        this.saveConversations();
-        return conversationId;
-    }
+        this.currentId = id;
+        this.save();
+        return this.conversations[id];
+    };
 
-    // Add message to current conversation
-    addMessage(message) {
-        if (!this.currentConversationId) {
-            this.createConversation();
-        }
-        
-        const conversation = this.conversations.get(this.currentConversationId);
-        if (conversation) {
-            conversation.messages.push({
-                id: 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
-                ...message,
-                timestamp: new Date().toISOString()
+    ConversationStore.prototype.current = function () {
+        if (!this.currentId) return null;
+        return this.conversations[this.currentId] || null;
+    };
+
+    ConversationStore.prototype.all = function () {
+        var self = this;
+        return Object.keys(this.conversations)
+            .map(function (id) { return self.conversations[id]; })
+            .filter(function (conversation) {
+                return conversation && Array.isArray(conversation.messages);
+            })
+            .sort(function (a, b) {
+                return new Date(b.updatedAt) - new Date(a.updatedAt);
             });
-            
-            // Update conversation title if it's the first user message
-            if (conversation.messages.length === 1 && message.type === 'user') {
-                conversation.title = this.generateConversationTitle(message.content);
-            }
-            
-            conversation.updatedAt = new Date().toISOString();
-            this.saveConversations();
-        }
-    }
+    };
 
-    // Get conversation history for AI context
-    getConversationContext(limit = 10) {
-        if (!this.currentConversationId) return [];
-        
-        const conversation = this.conversations.get(this.currentConversationId);
+    ConversationStore.prototype.switchTo = function (id) {
+        if (!this.conversations[id]) return false;
+        this.currentId = id;
+        this.save();
+        return true;
+    };
+
+    ConversationStore.prototype.remove = function (id) {
+        delete this.conversations[id];
+        if (this.currentId === id) {
+            this.currentId = null;
+        }
+        this.save();
+    };
+
+    ConversationStore.prototype.rename = function (id, title) {
+        var conversation = this.conversations[id];
+        if (!conversation) return;
+        conversation.title = title;
+        conversation.updatedAt = new Date().toISOString();
+        this.save();
+    };
+
+    ConversationStore.prototype.clearMessages = function () {
+        var conversation = this.current();
+        if (!conversation) return;
+        conversation.messages = [];
+        conversation.updatedAt = new Date().toISOString();
+        this.save();
+    };
+
+    ConversationStore.prototype.addMessage = function (message) {
+        var conversation = this.current() || this.create();
+        conversation.messages.push({
+            id: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9),
+            type: message.type,
+            content: message.content,
+            model: message.model || null,
+            timestamp: new Date().toISOString()
+        });
+
+        if (conversation.messages.length === 1 && message.type === 'user') {
+            conversation.title = this.titleFromPrompt(message.content);
+        }
+
+        conversation.updatedAt = new Date().toISOString();
+        this.save();
+        return conversation;
+    };
+
+    ConversationStore.prototype.titleFromPrompt = function (content) {
+        var cleaned = String(content).replace(/\s+/g, ' ').trim();
+        if (cleaned.length <= 52) return cleaned || 'New conversation';
+        return cleaned.slice(0, 52).replace(/\s+\S*$/, '') + '…';
+    };
+
+    ConversationStore.prototype.context = function (limit, charBudget) {
+        var conversation = this.current();
         if (!conversation) return [];
-        
-        // Create context from all messages in chronological order
-        const contextMessages = [];
-        const messages = conversation.messages;
-        
-        console.log('Getting conversation context. Total messages:', messages.length);
-        
-        // Convert all messages to context format
-        for (const msg of messages) {
-            if (msg.type === 'user') {
-                contextMessages.push({
-                    role: 'user',
-                    content: msg.content
-                });
-            } else if (msg.type === 'ai') {
-                // Use the first AI response found for context (to avoid repetition)
-                const existingAssistantMsg = contextMessages[contextMessages.length - 1];
-                if (!existingAssistantMsg || existingAssistantMsg.role !== 'assistant') {
-                    contextMessages.push({
-                        role: 'assistant',
-                        content: msg.content
-                    });
-                }
+
+        var messages = conversation.messages;
+        var result = [];
+        var totalChars = 0;
+        var messageLimit = limit || 16;
+        var maxChars = charBudget || 16000;
+
+        for (var index = messages.length - 1; index >= 0; index -= 1) {
+            var message = messages[index];
+            if (!message || !message.content) continue;
+            if (message.type !== 'user' && message.type !== 'ai') continue;
+
+            // Only one assistant reply per exchange is needed for context.
+            if (message.type === 'ai') {
+                var alreadyHaveAssistant = result.length > 0 && result[0].role === 'assistant';
+                if (alreadyHaveAssistant) continue;
             }
-        }
-        
-        console.log('Context messages created:', contextMessages.length);
-        
-        // Return the last 'limit' messages (but keep user-assistant pairs)
-        const result = contextMessages.slice(-limit);
-        console.log('Returning context:', result);
-        return result;
-    }
 
-    // Generate conversation title from first message
-    generateConversationTitle(content) {
-        const words = content.split(' ').slice(0, 6);
-        return words.join(' ') + (content.split(' ').length > 6 ? '...' : '');
-    }
+            var content = String(message.content).slice(0, 8000);
+            totalChars += content.length;
+            if (totalChars > maxChars) break;
 
-    // Save to localStorage
-    saveConversations() {
-        try {
-            const conversationsObj = {};
-            this.conversations.forEach((value, key) => {
-                conversationsObj[key] = value;
+            result.unshift({
+                role: message.type === 'user' ? 'user' : 'assistant',
+                content: content
             });
-            localStorage.setItem('multimind_conversations', JSON.stringify(conversationsObj));
-            localStorage.setItem('multimind_current_conversation', this.currentConversationId);
-        } catch (error) {
-            console.error('Failed to save conversations:', error);
+
+            if (result.length >= messageLimit) break;
         }
-    }
 
-    // Load from localStorage
-    loadConversations() {
-        try {
-            const saved = localStorage.getItem('multimind_conversations');
-            const currentId = localStorage.getItem('multimind_current_conversation');
-            
-            if (saved) {
-                const conversationsObj = JSON.parse(saved);
-                Object.entries(conversationsObj).forEach(([key, value]) => {
-                    this.conversations.set(key, value);
-                });
-            }
-            
-            this.currentConversationId = currentId;
-        } catch (error) {
-            console.error('Failed to load conversations:', error);
-        }
-    }
+        return result;
+    };
 
-    // Switch to different conversation
-    switchConversation(conversationId) {
-        if (this.conversations.has(conversationId)) {
-            this.currentConversationId = conversationId;
-            this.saveConversations();
-            return true;
-        }
-        return false;
-    }
+    /* ----------------------------------------------------------------------
+       Workspace
+       ---------------------------------------------------------------------- */
 
-    // Delete conversation
-    deleteConversation(conversationId) {
-        this.conversations.delete(conversationId);
-        if (this.currentConversationId === conversationId) {
-            this.currentConversationId = null;
-        }
-        this.saveConversations();
-    }
-
-    // Rename conversation
-    renameConversation(conversationId, newTitle) {
-        const conversation = this.conversations.get(conversationId);
-        if (conversation) {
-            conversation.title = newTitle;
-            conversation.updatedAt = new Date().toISOString();
-            this.saveConversations();
-        }
-    }
-
-    // Update conversation date
-    updateConversationDate(conversationId, newDate) {
-        const conversation = this.conversations.get(conversationId);
-        if (conversation) {
-            conversation.updatedAt = newDate;
-            this.saveConversations();
-        }
-    }
-
-    // Get all conversations
-    getAllConversations() {
-        return Array.from(this.conversations.values())
-            .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
-    }
-
-    // Get current conversation
-    getCurrentConversation() {
-        if (!this.currentConversationId) return null;
-        return this.conversations.get(this.currentConversationId);
-    }
-}
-
-// MultiMind Chat Interface - Clean & Optimized Version
-class MultiMindChat {
-    constructor() {
-        // Initialize memory system
-        this.memory = new ChatMemory();
-        
-        // API endpoints for each AI service
-        this.apiEndpoints = {
-            gemini: 'http://localhost:8001/chat',
-            chatgpt: 'http://localhost:8002/chat',
-            claude: 'http://localhost:8003/chat',
-            grok: 'http://localhost:8004/chat'
-        };
-        
-        this.healthEndpoints = {
-            gemini: 'http://localhost:8001/health',
-            chatgpt: 'http://localhost:8002/health',
-            claude: 'http://localhost:8003/health',
-            grok: 'http://localhost:8004/health'
-        };
-        
-        // State management
-        this.messageCount = 0;
-        this.responseTimes = [];
+    function MultiMindWorkspace() {
+        this.store = new ConversationStore();
+        this.selectedModel = 'all';
+        this.mobileModel = MODEL_ORDER[0];
+        this.status = {};
+        this.busy = {};
+        this.lastPrompt = '';
+        this.lastRequest = {};
+        this.lastResponses = {};
+        this.panels = {};
+        this.emptyStates = {};
+        this.searchTerm = '';
         this.isProcessing = false;
-        this.selectedChatbot = 'all';
-        this.maximizedChat = null;
-        this.isDragging = false;
-        this.dragOffset = { x: 0, y: 0 };
-        
-        this.init();
+        this.menuOpen = false;
+        this.controllers = {};
+        this.generation = 0;
+
+        MODEL_ORDER.forEach(function (key) {
+            this.status[key] = 'checking';
+        }, this);
     }
-    
-    async init() {
-        this.setupEventListeners();
-        await this.checkServiceHealth();
-        this.updateSelectionUI();
+
+    MultiMindWorkspace.prototype.init = function () {
+        this.buildPanels();
+        this.buildMobileTabs();
+        this.buildModelMenu();
+        this.bindEvents();
         this.renderConversationHistory();
         this.loadCurrentConversation();
+        this.refreshSelectionUI();
+        this.checkHealth();
         this.focusInput();
-    }
-    
-    setupEventListeners() {
-        // Send message events
-        const sendButton = document.getElementById('sendButton');
-        const messageInput = document.getElementById('messageInput');
-        const clearButton = document.getElementById('clearButton');
-        
-        sendButton?.addEventListener('click', () => this.sendMessage());
-        
-        messageInput?.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                this.sendMessage();
-            }
-            // Shift + Enter allows new line (default behavior)
-        });
-        
-        messageInput?.addEventListener('input', this.autoResizeTextarea);
-        
-        // Plus dropdown functionality
-        this.setupPlusDropdown();
-        
-        // Chatbot selection dropdown
-        this.setupChatbotSelector();
-        
-        // Maximize/minimize functionality
-        this.setupMaximizeFeature();
-        
-        // Drag functionality
-        this.setupDragFunctionality();
-        
-        // Global keyboard shortcuts
-        this.setupKeyboardShortcuts();
-        
-        // Sidebar toggle functionality
-        this.setupSidebarToggle();
-    }
-    
-    setupChatbotSelector() {
-        const dropdownToggle = document.getElementById('dropdownToggle');
-        const dropdownMenu = document.getElementById('dropdownMenu');
-        const dropdownOptions = document.querySelectorAll('.dropdown-option');
-        
-        dropdownToggle?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            this.toggleDropdown();
-        });
-        
-        dropdownOptions.forEach(option => {
-            option.addEventListener('click', (e) => {
-                e.stopPropagation();
-                this.selectChatbot(option);
+    };
+
+    /* ----------------------------- panel UI ------------------------------ */
+
+    MultiMindWorkspace.prototype.buildPanels = function () {
+        var grid = document.getElementById('responseGrid');
+        if (!grid) return;
+        grid.textContent = '';
+
+        var self = this;
+
+        MODEL_ORDER.forEach(function (key) {
+            var model = MODELS[key];
+            var panel = document.createElement('article');
+            panel.className = 'model-panel';
+            panel.dataset.model = key;
+            panel.style.setProperty('--model-accent', model.accent);
+            panel.setAttribute('aria-labelledby', 'panel-title-' + key);
+
+            var header = document.createElement('div');
+            header.className = 'panel-header';
+
+            var badge = createModelMark(key, 'model-mark model-mark-sm');
+            badge.id = 'panel-mark-' + key;
+
+            var identity = document.createElement('div');
+            identity.className = 'model-identity';
+
+            var name = document.createElement('span');
+            name.className = 'model-name';
+            name.id = 'panel-title-' + key;
+            name.textContent = model.name;
+
+            var provider = document.createElement('span');
+            provider.className = 'model-provider';
+            provider.textContent = model.provider;
+
+            identity.appendChild(name);
+            identity.appendChild(provider);
+
+            var status = document.createElement('span');
+            status.className = 'status-pill is-checking';
+            status.id = 'status-' + key;
+            status.textContent = STATUS_LABELS.checking;
+
+            var actions = document.createElement('div');
+            actions.className = 'panel-actions';
+
+            var copyButton = iconButton(
+                'Copy latest response from ' + model.name,
+                ['M9 9h10v12H9z', 'M5 15H3V3h12v2']
+            );
+            copyButton.disabled = true;
+
+            var retryButton = iconButton(
+                'Retry ' + model.name,
+                ['M3 12a9 9 0 1 0 3-6.7', 'M3 4v5h5']
+            );
+            retryButton.disabled = true;
+
+            var expandButton = iconButton(
+                'Expand ' + model.name,
+                ['M8 3H3v5', 'M16 21h5v-5', 'M21 8V3h-5', 'M3 16v5h5']
+            );
+
+            actions.appendChild(copyButton);
+            actions.appendChild(retryButton);
+            actions.appendChild(expandButton);
+
+            header.appendChild(badge);
+            header.appendChild(identity);
+            header.appendChild(status);
+            header.appendChild(actions);
+
+            var messages = document.createElement('div');
+            messages.className = 'panel-messages';
+            messages.id = 'messages-' + key;
+            messages.setAttribute('role', 'log');
+            messages.setAttribute('aria-label', model.name + ' responses');
+
+            var empty = document.createElement('div');
+            empty.className = 'panel-empty';
+            var emptyMark = createModelMark(key, 'panel-empty-mark');
+            var emptyText = document.createElement('p');
+            emptyText.textContent = 'Send a prompt to see how ' + model.shortName + ' answers.';
+            empty.appendChild(emptyMark);
+            empty.appendChild(emptyText);
+            messages.appendChild(empty);
+
+            panel.appendChild(header);
+            panel.appendChild(messages);
+            grid.appendChild(panel);
+
+            self.panels[key] = panel;
+            self.emptyStates[key] = empty;
+
+            copyButton.addEventListener('click', function () {
+                self.copyLatest(key);
+            });
+            retryButton.addEventListener('click', function () {
+                self.retryModel(key);
+            });
+            expandButton.addEventListener('click', function () {
+                self.toggleMaximize(key);
             });
         });
-        
-        // Close dropdown when clicking outside
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.dropdown-container')) {
-                this.closeDropdown();
+
+        grid.addEventListener('click', function (event) {
+            if (event.target === grid) {
+                self.closeMaximized();
             }
         });
-    }
-    
-    setupMaximizeFeature() {
-        const maximizeButtons = document.querySelectorAll('.maximize-btn');
-        const overlay = document.getElementById('chatOverlay');
-        
-        maximizeButtons.forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const chatId = btn.getAttribute('data-chat');
-                this.toggleMaximize(chatId);
+    };
+
+    MultiMindWorkspace.prototype.buildMobileTabs = function () {
+        var tabs = document.getElementById('modelTabs');
+        if (!tabs) return;
+        tabs.textContent = '';
+
+        var self = this;
+        MODEL_ORDER.forEach(function (key) {
+            var model = MODELS[key];
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'mobile-model-tab';
+            button.dataset.model = key;
+            button.setAttribute('role', 'tab');
+            button.setAttribute('aria-selected', 'false');
+
+            var badge = createModelMark(key, 'model-mark model-mark-xs');
+            badge.setAttribute('aria-hidden', 'true');
+
+            var label = document.createElement('span');
+            label.textContent = model.shortName;
+
+            button.appendChild(badge);
+            button.appendChild(label);
+            button.addEventListener('click', function () {
+                self.setMobileModel(key);
             });
+            tabs.appendChild(button);
         });
-        
-        overlay?.addEventListener('click', () => this.minimizeChat());
-        
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && this.maximizedChat) {
-                this.minimizeChat();
+    };
+
+    MultiMindWorkspace.prototype.buildModelMenu = function () {
+        var menu = document.getElementById('modelMenu');
+        if (!menu) return;
+        menu.textContent = '';
+
+        var self = this;
+
+        var allOption = this.createModelOption({
+            key: 'all',
+            name: 'All models',
+            provider: 'Send one prompt to every model',
+            monogram: 'M',
+            accent: 'var(--accent)'
+        }, this.selectedModel === 'all');
+        menu.appendChild(allOption);
+
+        MODEL_ORDER.forEach(function (key) {
+            var option = self.createModelOption(MODELS[key], self.selectedModel === key);
+            menu.appendChild(option);
+        });
+    };
+
+    MultiMindWorkspace.prototype.createModelOption = function (model, selected) {
+        var self = this;
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'model-option' + (selected ? ' is-selected' : '');
+        button.dataset.model = model.key;
+        button.setAttribute('role', 'option');
+        button.setAttribute('aria-selected', selected ? 'true' : 'false');
+
+        var badge;
+        if (model.key === 'all') {
+            badge = document.createElement('span');
+            badge.className = 'model-mark model-mark-sm model-mark-all';
+            badge.setAttribute('aria-hidden', 'true');
+            var allSvg = document.createElementNS(SVG_NS, 'svg');
+            allSvg.setAttribute('viewBox', '0 0 24 24');
+            var allUse = document.createElementNS(SVG_NS, 'use');
+            allUse.setAttribute('href', '#i-grid');
+            allSvg.appendChild(allUse);
+            badge.appendChild(allSvg);
+        } else {
+            badge = createModelMark(model.key, 'model-mark model-mark-sm');
+            badge.setAttribute('aria-hidden', 'true');
+        }
+
+        var copy = document.createElement('span');
+        copy.className = 'model-option-copy';
+        var name = document.createElement('span');
+        name.className = 'model-option-name';
+        name.textContent = model.name;
+        var provider = document.createElement('span');
+        provider.className = 'model-option-provider';
+        provider.textContent = model.provider;
+        copy.appendChild(name);
+        copy.appendChild(provider);
+
+        button.appendChild(badge);
+        button.appendChild(copy);
+
+        if (selected) {
+            var check = document.createElement('span');
+            check.className = 'model-option-check';
+            check.textContent = '✓';
+            button.appendChild(check);
+        }
+
+        button.addEventListener('click', function () {
+            self.selectModel(model.key);
+        });
+
+        return button;
+    };
+
+    /* ----------------------------- events ------------------------------- */
+
+    MultiMindWorkspace.prototype.bindEvents = function () {
+        var self = this;
+
+        var sendButton = document.getElementById('sendButton');
+        var messageInput = document.getElementById('messageInput');
+        var enhanceButton = document.getElementById('enhanceButton');
+        var newChatButton = document.getElementById('newChatBtn');
+        var clearButton = document.getElementById('clearWorkspaceBtn');
+        var searchInput = document.getElementById('conversationSearch');
+        var pickerButton = document.getElementById('modelPickerBtn');
+        var sidebarOpen = document.getElementById('sidebarOpenBtn');
+        var sidebarClose = document.getElementById('sidebarCloseBtn');
+        var sidebarOverlay = document.getElementById('sidebarOverlay');
+        var historyNav = document.getElementById('historyNavBtn');
+        var focusNav = document.getElementById('focusNavBtn');
+
+        sendButton.addEventListener('click', function () {
+            self.sendMessage();
+        });
+
+        messageInput.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+                event.preventDefault();
+                self.sendMessage();
             }
         });
-    }
-    
-    setupDragFunctionality() {
-        const dragHandle = document.getElementById('dragHandle');
-        
-        if (!dragHandle) return;
-        
-        dragHandle.addEventListener('mousedown', (e) => this.startDrag(e));
-        dragHandle.addEventListener('touchstart', (e) => this.startDrag(e.touches[0]));
-        dragHandle.addEventListener('dblclick', () => this.resetInputPosition());
-        
-        document.addEventListener('mousemove', (e) => this.drag(e));
-        document.addEventListener('mouseup', () => this.endDrag());
-        document.addEventListener('touchmove', (e) => this.drag(e.touches[0]));
-        document.addEventListener('touchend', () => this.endDrag());
-    }
-    
-    setupKeyboardShortcuts() {
-        document.addEventListener('keydown', (e) => {
-            // Number keys (1-5) to select chatbots when Ctrl is held
-            if (e.ctrlKey && e.key >= '1' && e.key <= '5') {
-                e.preventDefault();
-                const selections = ['all', 'gemini', 'chatgpt', 'claude', 'grok'];
-                const index = parseInt(e.key) - 1;
-                if (index < selections.length) {
-                    const option = document.querySelector(`.dropdown-option[data-value="${selections[index]}"]`);
-                    option?.click();
-                }
-            }
-            
-            // Escape to clear input
-            if (e.key === 'Escape' && !this.maximizedChat) {
-                const messageInput = document.getElementById('messageInput');
-                if (messageInput) {
-                    messageInput.value = '';
-                    messageInput.focus();
-                }
-            }
-            
-            // Ctrl+B to toggle sidebar
-            if (e.ctrlKey && e.key === 'b') {
-                e.preventDefault();
-                this.toggleSidebar();
+
+        messageInput.addEventListener('input', function () {
+            self.resizeInput();
+        });
+
+        enhanceButton.addEventListener('click', function () {
+            self.improvePrompt();
+        });
+
+        newChatButton.addEventListener('click', function () {
+            self.newConversation();
+        });
+
+        clearButton.addEventListener('click', function () {
+            self.clearCurrentConversation();
+        });
+
+        searchInput.addEventListener('input', function () {
+            self.searchTerm = searchInput.value.trim().toLowerCase();
+            self.renderConversationHistory();
+        });
+
+        pickerButton.addEventListener('click', function (event) {
+            event.stopPropagation();
+            self.toggleModelMenu();
+        });
+
+        sidebarOpen.addEventListener('click', function () {
+            self.openSidebar();
+        });
+
+        sidebarClose.addEventListener('click', function () {
+            self.closeSidebar();
+        });
+
+        sidebarOverlay.addEventListener('click', function () {
+            self.closeSidebar();
+        });
+
+        if (historyNav) {
+            historyNav.addEventListener('click', function () {
+                self.openSidebar();
+                var search = document.getElementById('conversationSearch');
+                if (search) search.focus();
+            });
+        }
+
+        if (focusNav) {
+            focusNav.addEventListener('click', function () {
+                self.toggleFocusMode();
+            });
+        }
+
+        document.addEventListener('click', function (event) {
+            if (self.menuOpen && !event.target.closest('.model-picker')) {
+                self.closeModelMenu();
             }
         });
-    }
-    
-    setupSidebarToggle() {
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const sidebarShowToggle = document.getElementById('sidebarShowToggle');
-        
-        if (sidebarToggle) {
-            sidebarToggle.addEventListener('click', () => this.toggleSidebar());
-        }
-        
-        if (sidebarShowToggle) {
-            sidebarShowToggle.addEventListener('click', () => this.showSidebar());
-        }
-        
-        // Initialize sidebar state from localStorage
-        const sidebarHidden = localStorage.getItem('sidebar-hidden') === 'true';
-        if (sidebarHidden) {
-            this.hideSidebar();
-        }
-    }
-    
-    toggleSidebar() {
-        const sidebar = document.querySelector('.conversation-sidebar');
-        const mainArea = document.querySelector('.main-chat-area');
-        
-        if (sidebar && mainArea) {
-            const isHidden = sidebar.classList.contains('hidden');
-            
-            if (isHidden) {
-                this.showSidebar();
-            } else {
-                this.hideSidebar();
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                self.closeModelMenu();
+                self.closeSidebar();
+                self.closeMaximized();
             }
-        }
-    }
-    
-    hideSidebar() {
-        const sidebar = document.querySelector('.conversation-sidebar');
-        const mainArea = document.querySelector('.main-chat-area');
-        const showToggle = document.getElementById('sidebarShowToggle');
-        
-        if (sidebar && mainArea) {
-            sidebar.classList.add('hidden');
-            mainArea.classList.add('sidebar-hidden');
-            
-            // Show the floating toggle button
-            if (showToggle) {
-                setTimeout(() => {
-                    showToggle.classList.add('visible');
-                }, 300); // Wait for sidebar animation to complete
+
+            var modifier = event.ctrlKey || event.metaKey;
+            if (!modifier) return;
+
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                self.sendMessage();
+                return;
             }
-            
-            localStorage.setItem('sidebar-hidden', 'true');
-        }
-    }
-    
-    showSidebar() {
-        const sidebar = document.querySelector('.conversation-sidebar');
-        const mainArea = document.querySelector('.main-chat-area');
-        const showToggle = document.getElementById('sidebarShowToggle');
-        
-        if (sidebar && mainArea) {
-            sidebar.classList.remove('hidden');
-            mainArea.classList.remove('sidebar-hidden');
-            
-            // Hide the floating toggle button
-            if (showToggle) {
-                showToggle.classList.remove('visible');
+
+            var number = Number(event.key);
+            if (number === 1) {
+                event.preventDefault();
+                self.selectModel('all');
+            } else if (number >= 2 && number <= MODEL_ORDER.length + 1) {
+                event.preventDefault();
+                self.selectModel(MODEL_ORDER[number - 2]);
             }
-            
-            localStorage.setItem('sidebar-hidden', 'false');
-        }
-    }
-    
-    // Service Health Management
-    async checkServiceHealth() {
-        const models = Object.keys(this.apiEndpoints);
-        let activeCount = 0;
-        
-        const healthChecks = models.map(async (model) => {
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 5000);
-                
-                const response = await fetch(this.healthEndpoints[model], {
-                    method: 'GET',
-                    signal: controller.signal
+        });
+
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) self.checkHealth();
+        });
+
+        window.addEventListener('online', function () {
+            self.checkHealth();
+        });
+    };
+
+    /* ----------------------------- health ------------------------------- */
+
+    MultiMindWorkspace.prototype.checkHealth = function () {
+        var self = this;
+
+        MODEL_ORDER.forEach(function (key) {
+            self.setStatus(key, 'checking', STATUS_LABELS.checking);
+        });
+
+        var checks = MODEL_ORDER.map(function (key) {
+            var controller = new AbortController();
+            var timer = setTimeout(function () { controller.abort(); }, HEALTH_TIMEOUT_MS);
+
+            return fetch(API_BASE + '/' + key + '/health', {
+                method: 'GET',
+                headers: { Accept: 'application/json' },
+                signal: controller.signal
+            })
+                .then(function (response) {
+                    if (!response.ok) throw new Error('Health check failed');
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (data && data.configured) {
+                        self.setStatus(key, 'online', STATUS_LABELS.online);
+                    } else {
+                        self.setStatus(key, 'unconfigured', STATUS_LABELS.unconfigured);
+                    }
+                })
+                .catch(function () {
+                    self.setStatus(key, 'offline', STATUS_LABELS.offline);
+                })
+                .finally(function () {
+                    clearTimeout(timer);
                 });
-                
-                clearTimeout(timeoutId);
-                
-                if (response.ok) {
-                    this.updateStatus(model, 'online', 'Online');
-                    activeCount++;
-                } else {
-                    this.updateStatus(model, 'offline', 'Offline');
-                }
-            } catch (error) {
-                console.warn(`${model} service unavailable:`, error.message);
-                this.updateStatus(model, 'offline', 'Offline');
-            }
         });
-        
-        await Promise.allSettled(healthChecks);
-        
-        // Update active models count
-        const activeModelsElement = document.getElementById('activeModels');
-        if (activeModelsElement) {
-            activeModelsElement.textContent = activeCount;
+
+        Promise.allSettled(checks).then(function () {
+            self.updateModelSummary();
+        });
+    };
+
+    MultiMindWorkspace.prototype.setStatus = function (key, state, label) {
+        this.status[key] = state;
+        var element = document.getElementById('status-' + key);
+        if (!element) return;
+        element.className = 'status-pill is-' + state;
+        element.textContent = label || STATUS_LABELS[state] || state;
+    };
+
+    MultiMindWorkspace.prototype.updateModelSummary = function () {
+        var summary = document.getElementById('modelSummary');
+        if (!summary) return;
+
+        var self = this;
+        var online = MODEL_ORDER.filter(function (key) {
+            return self.status[key] === 'online';
+        }).length;
+        var unconfigured = MODEL_ORDER.filter(function (key) {
+            return self.status[key] === 'unconfigured';
+        }).length;
+
+        summary.textContent = online + ' of ' + MODEL_ORDER.length + ' models ready' +
+            (unconfigured ? ' · ' + unconfigured + ' without a key' : '');
+        summary.classList.remove('is-ready', 'is-partial', 'is-offline');
+
+        if (online === MODEL_ORDER.length) {
+            summary.classList.add('is-ready');
+        } else if (online > 0) {
+            summary.classList.add('is-partial');
+        } else {
+            summary.classList.add('is-offline');
         }
-    }
-    
-    updateStatus(model, status, text) {
-        const statusElement = document.getElementById(`${model}-status`);
-        if (statusElement) {
-            statusElement.textContent = text;
-            statusElement.className = `bot-status ${status}`;
-        }
-    }
-    
-    // Message Sending Logic
-    async sendMessage() {
-        const messageInput = document.getElementById('messageInput');
-        const message = messageInput?.value.trim();
-        
-        if (!message || this.isProcessing) {
+    };
+
+    /* -------------------------- sending prompts ------------------------- */
+
+    MultiMindWorkspace.prototype.sendMessage = function () {
+        var input = document.getElementById('messageInput');
+        var prompt = input.value.trim();
+
+        if (!prompt || this.isProcessing) return;
+
+        if (prompt.length > MAX_PROMPT_CHARS) {
+            this.notify('Prompts are limited to ' + MAX_PROMPT_CHARS.toLocaleString() + ' characters.', 'error');
             return;
         }
-        
-        console.log('Sending message:', message);
-        
-        this.isProcessing = true;
-        this.updateSendButton(true);
-        
-        // Add user message to memory
-        this.memory.addMessage({
-            type: 'user',
-            content: message,
-            model: null
+
+        if (!this.store.current()) {
+            this.store.create();
+        }
+
+        var history = this.store.context();
+        this.lastPrompt = prompt;
+        this.store.addMessage({ type: 'user', content: prompt, model: null });
+
+        input.value = '';
+        this.resizeInput();
+        this.setProcessing(true);
+        this.updateHeading();
+
+        var targets = this.selectedModel === 'all'
+            ? MODEL_ORDER.slice()
+            : [this.selectedModel];
+
+        this.renderConversationHistory();
+
+        var self = this;
+        var tasks = targets.map(function (key) {
+            self.appendUserMessage(key, prompt);
+            return self.sendToModel(key, prompt, history);
         });
-        
-        // Add user message to selected chats
-        this.addMessageToSelectedChats(message, 'user');
-        
-        // Clear input and update UI
-        messageInput.value = '';
-        this.autoResizeTextarea.call(messageInput);
-        this.incrementMessageCount();
-        
-        // Get conversation context for AI
-        const conversationHistory = this.memory.getConversationContext();
-        
-        const startTime = Date.now();
-        
-        try {
-            // Check if think longer is active
-            if (this.activeFeatures && this.activeFeatures.has('think-longer')) {
-                this.showThinkingLongerOverlay();
-                // Add 8-12 seconds delay for thinking longer
-                const thinkingTime = Math.random() * 4000 + 8000; // 8-12 seconds
-                await new Promise(resolve => setTimeout(resolve, thinkingTime));
-                this.hideThinkingLongerOverlay();
-            }
-            
-            // Create promises for selected models with conversation context
-            const promises = this.createRequestPromises(message, conversationHistory);
-            
-            // Send requests with timeout
-            const results = await this.sendWithTimeout(promises, 45000);
-            
-            console.log('All requests completed:', results);
-            
-            // Update response time statistics
-            const responseTime = (Date.now() - startTime) / 1000;
-            this.updateAverageResponseTime(responseTime);
-            
-            // Update conversation history sidebar
-            this.renderConversationHistory();
-            
-        } catch (error) {
-            console.error('Error sending messages:', error);
-        } finally {
-            this.isProcessing = false;
-            this.updateSendButton(false);
-        }
-    }
-    
-    createRequestPromises(message, conversationHistory) {
-        if (this.selectedChatbot === 'all') {
-            return Object.keys(this.apiEndpoints).map(model => 
-                this.sendToModel(model, message, conversationHistory)
-            );
-        } else {
-            return [this.sendToModel(this.selectedChatbot, message, conversationHistory)];
-        }
-    }
-    
-    async sendWithTimeout(promises, timeout) {
-        const timeoutPromise = new Promise((_, reject) => {
-            setTimeout(() => reject(new Error('Overall timeout exceeded')), timeout);
+
+        Promise.allSettled(tasks).then(function () {
+            self.setProcessing(false);
+            self.renderConversationHistory();
         });
-        
-        return Promise.race([
-            Promise.allSettled(promises),
-            timeoutPromise
-        ]);
-    }
-    
-    async sendToModel(model, message, conversationHistory = []) {
-        const messagesContainer = document.getElementById(`${model}-messages`);
-        if (!messagesContainer) return;
-        
-        let loadingWrapper = null;
-        
-        try {
-            // Show loading indicator
-            loadingWrapper = this.createLoadingIndicator(messagesContainer);
-            this.updateStatus(model, 'loading', 'Thinking...');
-            
-            // Make API request with conversation history
-            const response = await this.makeApiRequest(model, message, conversationHistory);
-            const responseText = this.extractResponseText(response);
-            
-            // Add AI response to memory
-            this.memory.addMessage({
-                type: 'ai',
-                content: responseText,
-                model: model
-            });
-            
-            // Remove loading and add response
-            this.removeLoadingIndicator(loadingWrapper);
-            this.addMessage(messagesContainer, responseText, 'bot');
-            this.updateStatus(model, 'online', 'Online');
-            
-        } catch (error) {
-            console.error(`Error with ${model}:`, error);
-            
-            this.removeLoadingIndicator(loadingWrapper);
-            
-            const errorMessage = this.getErrorMessage(model, error);
-            this.addMessage(messagesContainer, errorMessage, 'bot error');
-            this.updateStatus(model, 'offline', 'Error');
+    };
+
+    MultiMindWorkspace.prototype.sendToModel = function (key, prompt, history) {
+        var self = this;
+        var model = MODELS[key];
+
+        if (!model || this.busy[key]) {
+            return Promise.resolve();
         }
-    }
-    
-    async makeApiRequest(model, message, conversationHistory = []) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 30000);
-        
-        try {
-            const response = await fetch(this.apiEndpoints[model], {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    prompt: message,
-                    instructions: 'You are a helpful assistant. Provide clear and concise responses.',
-                    conversationHistory: conversationHistory
-                }),
-                signal: controller.signal
-            });
-            
-            clearTimeout(timeoutId);
-            
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-            }
-            
-            const contentType = response.headers.get('content-type');
-            if (contentType?.includes('application/json')) {
-                return await response.json();
-            } else {
-                const text = await response.text();
-                return { response: text };
-            }
-        } catch (error) {
-            clearTimeout(timeoutId);
-            throw error;
+
+        if (this.status[key] === 'unconfigured') {
+            this.removeEmptyState(key);
+            this.appendNotice(key, model.name + ' is not configured on this server. Add its provider key to enable it.');
+            return Promise.resolve();
         }
-    }
-    
-    extractResponseText(data) {
-        if (data.response) return data.response;
-        if (data.message) return data.message;
-        if (data.content) return data.content;
-        if (typeof data === 'string') return data;
-        return JSON.stringify(data, null, 2);
-    }
-    
-    getErrorMessage(model, error) {
-        if (error.name === 'AbortError') {
-            return `${model} is taking too long to respond. Please try again.`;
-        } else if (error.message.includes('Failed to fetch')) {
-            return `Cannot connect to ${model}. Please check if the service is running.`;
-        } else {
-            return `${model} error: ${error.message}`;
-        }
-    }
-    
-    // UI Helper Methods
-    createLoadingIndicator(container) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'message-wrapper loading-wrapper';
-        
-        const loadingDiv = document.createElement('div');
-        loadingDiv.className = 'message bot loading';
-        
-        const typingIndicator = document.createElement('div');
-        typingIndicator.className = 'typing-indicator';
-        
-        for (let i = 0; i < 3; i++) {
-            const dot = document.createElement('div');
-            dot.className = 'typing-dot';
-            typingIndicator.appendChild(dot);
-        }
-        
-        loadingDiv.appendChild(typingIndicator);
-        wrapper.appendChild(loadingDiv);
-        container.appendChild(wrapper);
-        
-        this.scrollToBottom(container);
-        return wrapper;
-    }
-    
-    removeLoadingIndicator(wrapper) {
-        if (wrapper?.parentNode) {
-            wrapper.remove();
-        }
-    }
-    
-    addMessageToSelectedChats(message, type) {
-        if (this.selectedChatbot === 'all') {
-            Object.keys(this.apiEndpoints).forEach(model => {
-                const container = document.getElementById(`${model}-messages`);
-                if (container) this.addMessage(container, message, type);
-            });
-        } else {
-            const container = document.getElementById(`${this.selectedChatbot}-messages`);
-            if (container) this.addMessage(container, message, type);
-        }
-    }
-    
-    addMessage(container, message, type) {
-        if (!container) return;
-        
-        if (type === 'bot' || type === 'bot error') {
-            this.addBotMessage(container, message, type);
-        } else {
-            this.addUserMessage(container, message);
-        }
-        
-        this.scrollToBottom(container);
-    }
-    
-    addBotMessage(container, message, type) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'message-wrapper';
-        
-        const messageDiv = document.createElement('div');
-        messageDiv.className = `message ${type}`;
-        
-        try {
-            messageDiv.innerHTML = this.formatMarkdown(message);
-        } catch (error) {
-            messageDiv.textContent = message;
-        }
-        
-        wrapper.appendChild(messageDiv);
-        
-        if (type === 'bot') {
-            const actions = this.createMessageActions(message);
-            wrapper.appendChild(actions);
-        }
-        
-        container.appendChild(wrapper);
-        
-        // Apply syntax highlighting if available
-        if (window.Prism) {
-            Prism.highlightAllUnder(messageDiv);
-        }
-        
-        // Add click handlers for custom links
-        this.setupCustomLinkHandlers(messageDiv);
-        
-        // Animate message appearance
-        this.animateMessageAppearance(messageDiv);
-    }
-    
-    addUserMessage(container, message) {
-        const messageDiv = document.createElement('div');
-        messageDiv.className = 'message user';
-        messageDiv.textContent = message;
-        
-        container.appendChild(messageDiv);
-        this.animateMessageAppearance(messageDiv);
-    }
-    
-    animateMessageAppearance(element) {
-        element.style.opacity = '0';
-        element.style.transform = 'translateY(10px)';
-        
-        requestAnimationFrame(() => {
-            element.style.transition = 'opacity 0.3s ease-out, transform 0.3s ease-out';
-            element.style.opacity = '1';
-            element.style.transform = 'translateY(0)';
-        });
-    }
-    
-    createMessageActions(originalMessage) {
-        const actionsDiv = document.createElement('div');
-        actionsDiv.className = 'message-actions';
-        
-        const actions = [
-            { emoji: '📋', title: 'Copy response', handler: () => this.copyMessage(originalMessage) },
-            { emoji: '👍', title: 'Like response', handler: (btn) => this.likeMessage(btn) },
-            { emoji: '👎', title: 'Dislike response', handler: (btn) => this.dislikeMessage(btn) }
-        ];
-        
-        actions.forEach(({ emoji, title, handler }) => {
-            const btn = document.createElement('button');
-            btn.className = 'action-btn';
-            btn.innerHTML = emoji;
-            btn.title = title;
-            btn.addEventListener('click', () => handler(btn));
-            actionsDiv.appendChild(btn);
-        });
-        
-        return actionsDiv;
-    }
-    
-    // Message Actions
-    async copyMessage(message) {
-        try {
-            await navigator.clipboard.writeText(message);
-            this.showToast('Copied to clipboard!');
-        } catch (err) {
-            // Fallback for older browsers
-            const textArea = document.createElement('textarea');
-            textArea.value = message;
-            document.body.appendChild(textArea);
-            textArea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textArea);
-            this.showToast('Copied to clipboard!');
-        }
-    }
-    
-    likeMessage(button) {
-        this.toggleMessageReaction(button, 'liked', 'Like removed', 'Liked! Thanks for the feedback 👍');
-    }
-    
-    dislikeMessage(button) {
-        this.toggleMessageReaction(button, 'disliked', 'Dislike removed', 'Disliked. We\'ll improve! 👎');
-    }
-    
-    toggleMessageReaction(button, className, removeText, addText) {
-        const messageWrapper = button.closest('.message-wrapper');
-        const allActionBtns = messageWrapper?.querySelectorAll('.action-btn');
-        
-        if (!allActionBtns) return;
-        
-        // Reset all buttons in this message
-        allActionBtns.forEach(btn => {
-            btn.classList.remove('liked', 'disliked');
-        });
-        
-        if (button.classList.contains(className)) {
-            button.classList.remove(className);
-            this.showToast(removeText);
-        } else {
-            button.classList.add(className);
-            this.showToast(addText);
-            
-            // Add pulse animation
-            button.style.animation = 'pulse 0.6s ease-out';
-            setTimeout(() => button.style.animation = '', 600);
-        }
-    }
-    
-    showToast(message) {
-        const toast = document.createElement('div');
-        toast.className = 'toast';
-        toast.textContent = message;
-        toast.style.cssText = `
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background: #333;
-            color: white;
-            padding: 12px 24px;
-            border-radius: 6px;
-            z-index: 10000;
-            opacity: 0;
-            transition: opacity 0.3s ease;
-        `;
-        
-        document.body.appendChild(toast);
-        
-        setTimeout(() => toast.style.opacity = '1', 10);
-        setTimeout(() => {
-            toast.style.opacity = '0';
-            setTimeout(() => document.body.removeChild(toast), 300);
-        }, 2000);
-    }
-    
-    // Markdown Formatting
-    formatMarkdown(text) {
-        let formatted = text
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;');
-        
-        // Code blocks
-        formatted = formatted.replace(/```(\w+)?\n([\s\S]*?)```/g, (match, lang, code) => {
-            const language = lang || 'text';
-            const languageLabel = this.getLanguageLabel(language);
-            return `<pre class="language-${language}" data-language="${languageLabel}"><code class="language-${language}">${code.trim()}</code></pre>`;
-        });
-        
-        // Inline code
-        formatted = formatted.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
-        
-        // First, handle markdown-style links and convert them to plain URLs
-        formatted = formatted.replace(/\[([^\]]*)\]\((https?:\/\/[^)]+)\)/g, (match, text, url) => {
-            return url; // Just return the URL, removing the markdown formatting
-        });
-        
-        // Also handle cases where URLs are wrapped in brackets
-        formatted = formatted.replace(/\[(https?:\/\/[^\]]+)\]/g, (match, url) => {
-            return url; // Just return the URL, removing the brackets
-        });
-        
-        // Format URLs with custom clickable links (after cleaning markdown)
-        formatted = formatted.replace(/(https?:\/\/[^\s<>"'{}|\\\^`\[\]]+)/g, (match, url) => {
-            // Remove trailing punctuation that's not part of the URL
-            const cleanUrl = url.replace(/[.,:;!?]*$/, '');
-            const trailingPunct = url.substring(cleanUrl.length);
-            console.log('Formatting URL:', cleanUrl); // Debug log
-            return `<span class="custom-link" data-url="${cleanUrl}">${cleanUrl}</span>${trailingPunct}`;
-        });
-        
-        // Bold text
-        formatted = formatted.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-        
-        // Headers
-        formatted = formatted.replace(/^### (.+)$/gm, '<h3>$1</h3>');
-        formatted = formatted.replace(/^## (.+)$/gm, '<h2>$1</h2>');
-        formatted = formatted.replace(/^# (.+)$/gm, '<h1>$1</h1>');
-        
-        // Lists
-        formatted = formatted.replace(/^\d+\.\s(.+)$/gm, '<li class="numbered-item">$1</li>');
-        formatted = formatted.replace(/^\*\s(.+)$/gm, '<li class="bullet-item">$1</li>');
-        formatted = formatted.replace(/(<li class="numbered-item">.*<\/li>)/gs, '<ol>$1</ol>');
-        formatted = formatted.replace(/(<li class="bullet-item">.*<\/li>)/gs, '<ul>$1</ul>');
-        
-        // Paragraphs
-        formatted = formatted.replace(/\n\n/g, '</p><p>');
-        formatted = '<p>' + formatted + '</p>';
-        formatted = formatted.replace(/<p><\/p>/g, '');
-        
-        return formatted;
-    }
-    
-    getLanguageLabel(lang) {
-        const languageMap = {
-            'python': 'Python', 'javascript': 'JavaScript', 'js': 'JavaScript',
-            'typescript': 'TypeScript', 'ts': 'TypeScript', 'java': 'Java',
-            'cpp': 'C++', 'c': 'C', 'csharp': 'C#', 'php': 'PHP',
-            'ruby': 'Ruby', 'go': 'Go', 'rust': 'Rust', 'html': 'HTML',
-            'css': 'CSS', 'sql': 'SQL', 'bash': 'Bash', 'json': 'JSON',
-            'xml': 'XML', 'yaml': 'YAML', 'text': 'Code'
+
+        this.busy[key] = true;
+        this.lastRequest[key] = { prompt: prompt, history: history || [] };
+        this.setStatus(key, 'loading', STATUS_LABELS.loading);
+        this.setPanelActionsEnabled(key, true);
+        this.removeEmptyState(key);
+
+        var generation = this.generation;
+        var loading = this.appendLoading(key, model);
+        var controller = new AbortController();
+        this.controllers[key] = controller;
+        var timer = setTimeout(function () {
+            controller.abort();
+        }, REQUEST_TIMEOUT_MS);
+
+        var payload = {
+            prompt: prompt,
+            conversationHistory: history || [],
+            instructions: null
         };
-        return languageMap[lang.toLowerCase()] || lang.toUpperCase();
-    }
-    
-    // Dropdown Management
-    toggleDropdown() {
-        const dropdownMenu = document.getElementById('dropdownMenu');
-        const dropdownToggle = document.getElementById('dropdownToggle');
-        
-        if (dropdownMenu?.classList.contains('show')) {
-            this.closeDropdown();
-        } else {
-            this.openDropdown();
-        }
-    }
-    
-    openDropdown() {
-        const dropdownToggle = document.getElementById('dropdownToggle');
-        const dropdownMenu = document.getElementById('dropdownMenu');
-        
-        dropdownToggle?.classList.add('open');
-        dropdownMenu?.classList.add('show');
-    }
-    
-    closeDropdown() {
-        const dropdownToggle = document.getElementById('dropdownToggle');
-        const dropdownMenu = document.getElementById('dropdownMenu');
-        
-        dropdownToggle?.classList.remove('open');
-        dropdownMenu?.classList.remove('show');
-    }
-    
-    selectChatbot(option) {
-        // Remove active class from all options
-        document.querySelectorAll('.dropdown-option').forEach(opt => opt.classList.remove('active'));
-        
-        // Add active class to selected option
-        option.classList.add('active');
-        
-        // Update selected chatbot
-        this.selectedChatbot = option.dataset.value;
-        
-        // Update dropdown display
-        this.updateDropdownDisplay(option);
-        
-        // Update UI
-        this.updateSelectionUI();
-        
-        // Close dropdown
-        this.closeDropdown();
-    }
-    
-    updateDropdownDisplay(selectedOption) {
-        const selectedIcon = document.querySelector('.selected-icon');
-        
-        if (!selectedIcon) return;
-        
-        const optionIcon = selectedOption.querySelector('.option-icon');
-        
-        if (optionIcon?.tagName === 'IMG') {
-            selectedIcon.src = optionIcon.src;
-            selectedIcon.alt = optionIcon.alt;
-        }
-    }
-    
-    updateSelectionUI() {
-        this.updateSendButtonText();
-        this.updateInputPlaceholder();
-        this.updateChatWindowIndicators();
-    }
-    
-    updateSendButtonText() {
-        const sendButtonText = document.getElementById('sendButtonText');
-        if (!sendButtonText) return;
-        
-        if (this.selectedChatbot === 'all') {
-            sendButtonText.textContent = 'Send to All';
-        } else {
-            const chatbotNames = {
-                gemini: 'Gemini', chatgpt: 'ChatGPT', 
-                claude: 'Claude', grok: 'Grok'
-            };
-            sendButtonText.textContent = `Send to ${chatbotNames[this.selectedChatbot]}`;
-        }
-    }
-    
-    updateInputPlaceholder() {
-        const messageInput = document.getElementById('messageInput');
-        if (!messageInput) return;
-        
-        if (this.selectedChatbot === 'all') {
-            messageInput.placeholder = 'Type your message to all AI models...';
-        } else {
-            const chatbotNames = {
-                gemini: 'Gemini', chatgpt: 'ChatGPT', 
-                claude: 'Claude', grok: 'Grok'
-            };
-            messageInput.placeholder = `Type your message to ${chatbotNames[this.selectedChatbot]}...`;
-        }
-    }
-    
-    updateChatWindowIndicators() {
-        const models = Object.keys(this.apiEndpoints);
-        
-        models.forEach(model => {
-            const chatBot = document.getElementById(`${model}-chat`);
-            if (!chatBot) return;
-            
-            if (this.selectedChatbot === 'all' || this.selectedChatbot === model) {
-                chatBot.classList.remove('dimmed');
-                chatBot.classList.add('active-target');
-            } else {
-                chatBot.classList.add('dimmed');
-                chatBot.classList.remove('active-target');
+
+        return fetch(API_BASE + '/' + key, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
+            },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+        })
+            .then(function (response) {
+                return response.json().catch(function () { return null; }).then(function (data) {
+                    if (!response.ok) {
+                        throw self.errorFromResponse(response.status, data);
+                    }
+                    if (!data || typeof data.response !== 'string' || !data.response.trim()) {
+                        throw new Error(model.name + ' returned an empty response. Please retry.');
+                    }
+                    return data.response.trim();
+                });
+            })
+            .then(function (text) {
+                if (generation !== self.generation) return;
+                loading.remove();
+                self.lastResponses[key] = text;
+                self.store.addMessage({ type: 'ai', content: text, model: key });
+                self.appendAssistantMessage(key, text);
+                self.setStatus(key, 'online', STATUS_LABELS.online);
+                self.setPanelActionsEnabled(key, false);
+                self.renderConversationHistory();
+                self.updateHeading();
+            })
+            .catch(function (error) {
+                if (generation !== self.generation) return;
+                loading.remove();
+                var message = error && error.name === 'AbortError'
+                    ? model.name + ' took too long to respond. Please retry.'
+                    : (error && error.message) || 'The request failed. Please retry.';
+                self.appendErrorMessage(key, message);
+                self.setStatus(key, error && error.status === 503 ? 'unconfigured' : 'error', error && error.status === 503 ? STATUS_LABELS.unconfigured : STATUS_LABELS.error);
+                self.setPanelActionsEnabled(key, false);
+                self.updateModelSummary();
+            })
+            .finally(function () {
+                clearTimeout(timer);
+                if (self.controllers[key] === controller) {
+                    delete self.controllers[key];
+                }
+                if (generation === self.generation) {
+                    self.busy[key] = false;
+                }
+            });
+    };
+
+    MultiMindWorkspace.prototype.errorFromResponse = function (status, data) {
+        var message = 'The request failed. Please retry.';
+
+        if (data) {
+            if (typeof data.detail === 'string' && data.detail.trim()) {
+                message = data.detail.trim();
+            } else if (Array.isArray(data.detail) && data.detail.length) {
+                message = 'The request was rejected because its content was invalid.';
             }
-        });
-    }
-    
-    // Send Button Management
-    updateSendButton(isLoading) {
-        const sendButton = document.getElementById('sendButton');
-        const sendButtonText = document.getElementById('sendButtonText');
-        
-        if (!sendButton || !sendButtonText) return;
-        
-        if (isLoading) {
-            sendButton.disabled = true;
-            sendButtonText.textContent = 'Sending...';
-            sendButton.style.opacity = '0.7';
-        } else {
-            sendButton.disabled = false;
-            sendButton.style.opacity = '1';
-            this.updateSendButtonText();
+        } else if (status === 429) {
+            message = 'Too many requests. Please wait a moment and try again.';
+        } else if (status === 503) {
+            message = 'This model is not configured on the server.';
+        } else if (status === 504) {
+            message = 'The model took too long to respond. Please retry.';
+        } else if (status === 413) {
+            message = 'That prompt or conversation is too large.';
         }
-    }
-    
-    // Maximize/Minimize Chat Windows
-    toggleMaximize(chatId) {
-        if (this.maximizedChat === chatId) {
-            this.minimizeChat();
-        } else {
-            this.maximizeChat(chatId);
+
+        var error = new Error(message);
+        error.status = status;
+        return error;
+    };
+
+    MultiMindWorkspace.prototype.retryModel = function (key) {
+        var request = this.lastRequest[key];
+        if (!request) {
+            if (!this.lastPrompt) return;
+            request = { prompt: this.lastPrompt, history: this.store.context() };
         }
-    }
-    
-    maximizeChat(chatId) {
-        if (this.maximizedChat) {
-            this.minimizeChat();
+        this.sendToModel(key, request.prompt, request.history);
+    };
+
+    MultiMindWorkspace.prototype.appendUserMessage = function (key, text) {
+        var container = this.messagesContainer(key);
+        if (!container) return;
+        this.removeEmptyState(key);
+
+        var message = document.createElement('div');
+        message.className = 'message message-user';
+        message.textContent = text;
+        container.appendChild(message);
+        this.scrollPanel(key);
+    };
+
+    MultiMindWorkspace.prototype.appendAssistantMessage = function (key, text) {
+        var container = this.messagesContainer(key);
+        if (!container) return;
+        this.removeEmptyState(key);
+
+        var message = document.createElement('div');
+        message.className = 'message message-assistant';
+        message.innerHTML = MARKDOWN.renderMarkdown(text);
+
+        var meta = document.createElement('div');
+        meta.className = 'message-meta';
+
+        var copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'message-retry';
+        copy.textContent = 'Copy';
+        copy.addEventListener('click', function () {
+            this.copyText(text, 'Response copied.');
+        }.bind(this));
+
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'message-retry';
+        retry.textContent = 'Retry';
+        retry.addEventListener('click', function () {
+            this.retryModel(key);
+        }.bind(this));
+
+        meta.appendChild(copy);
+        meta.appendChild(retry);
+        message.appendChild(meta);
+        container.appendChild(message);
+        this.scrollPanel(key);
+    };
+
+    MultiMindWorkspace.prototype.appendErrorMessage = function (key, text) {
+        var container = this.messagesContainer(key);
+        if (!container) return;
+        this.removeEmptyState(key);
+
+        var message = document.createElement('div');
+        message.className = 'message message-assistant is-error';
+        message.textContent = text;
+
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'message-retry';
+        retry.textContent = 'Retry this model';
+        retry.addEventListener('click', function () {
+            this.retryModel(key);
+        }.bind(this));
+        message.appendChild(document.createElement('br'));
+        message.appendChild(retry);
+
+        container.appendChild(message);
+        this.scrollPanel(key);
+    };
+
+    MultiMindWorkspace.prototype.appendNotice = function (key, text) {
+        var container = this.messagesContainer(key);
+        if (!container) return;
+        var notice = document.createElement('div');
+        notice.className = 'message message-assistant is-error';
+        notice.textContent = text;
+        container.appendChild(notice);
+        this.scrollPanel(key);
+    };
+
+    MultiMindWorkspace.prototype.appendLoading = function (key, model) {
+        var container = this.messagesContainer(key);
+        var wrapper = document.createElement('div');
+        wrapper.className = 'message message-assistant';
+
+        var dots = document.createElement('div');
+        dots.className = 'typing-indicator';
+        for (var index = 0; index < 3; index += 1) {
+            dots.appendChild(document.createElement('span'));
         }
-        
-        const chatElement = document.getElementById(chatId);
-        const chatGrid = document.querySelector('.chat-grid');
-        const overlay = document.getElementById('chatOverlay');
-        const maximizeBtn = chatElement?.querySelector('.maximize-btn');
-        const icon = maximizeBtn?.querySelector('.maximize-icon');
-        const inputSection = document.getElementById('inputSection');
-        
-        if (!chatElement || !chatGrid || !overlay) return;
-        
-        chatElement.classList.add('maximized');
-        chatGrid.classList.add('has-maximized');
-        overlay.classList.add('active');
-        maximizeBtn?.classList.add('minimized');
-        inputSection?.classList.add('draggable');
-        
-        if (icon) {
-            icon.textContent = '✕';
-            maximizeBtn.title = 'Minimize';
-        }
-        
-        this.maximizedChat = chatId;
-        
-        // Scroll to bottom
-        const messagesContainer = chatElement.querySelector('.chat-messages');
-        if (messagesContainer) {
-            messagesContainer.scrollTop = messagesContainer.scrollHeight;
-        }
-    }
-    
-    minimizeChat() {
-        if (!this.maximizedChat) return;
-        
-        const chatElement = document.getElementById(this.maximizedChat);
-        const chatGrid = document.querySelector('.chat-grid');
-        const overlay = document.getElementById('chatOverlay');
-        const maximizeBtn = chatElement?.querySelector('.maximize-btn');
-        const icon = maximizeBtn?.querySelector('.maximize-icon');
-        const inputSection = document.getElementById('inputSection');
-        
-        chatElement?.classList.remove('maximized');
-        chatGrid?.classList.remove('has-maximized');
-        overlay?.classList.remove('active');
-        maximizeBtn?.classList.remove('minimized');
-        inputSection?.classList.remove('draggable');
-        
-        if (icon) {
-            icon.textContent = '⛶';
-            maximizeBtn.title = 'Maximize';
-        }
-        
-        this.resetInputPosition();
-        this.maximizedChat = null;
-    }
-    
-    // Drag Functionality
-    startDrag(e) {
-        if (!this.maximizedChat) return;
-        
-        this.isDragging = true;
-        const inputSection = document.getElementById('inputSection');
-        const rect = inputSection?.getBoundingClientRect();
-        
-        if (rect) {
-            this.dragOffset.x = e.clientX - rect.left;
-            this.dragOffset.y = e.clientY - rect.top;
-        }
-        
-        inputSection?.classList.add('dragging');
-        e.preventDefault();
-    }
-    
-    drag(e) {
-        if (!this.isDragging || !this.maximizedChat) return;
-        
-        const inputSection = document.getElementById('inputSection');
-        if (!inputSection) return;
-        
-        const newX = e.clientX - this.dragOffset.x;
-        const newY = e.clientY - this.dragOffset.y;
-        
-        const maxX = window.innerWidth - inputSection.offsetWidth;
-        const maxY = window.innerHeight - inputSection.offsetHeight;
-        
-        const constrainedX = Math.max(0, Math.min(newX, maxX));
-        const constrainedY = Math.max(0, Math.min(newY, maxY));
-        
-        inputSection.style.left = constrainedX + 'px';
-        inputSection.style.top = constrainedY + 'px';
-        inputSection.style.bottom = 'auto';
-        inputSection.style.transform = 'none';
-        
-        e.preventDefault();
-    }
-    
-    endDrag() {
-        if (!this.isDragging) return;
-        
-        this.isDragging = false;
-        const inputSection = document.getElementById('inputSection');
-        inputSection?.classList.remove('dragging');
-    }
-    
-    resetInputPosition() {
-        const inputSection = document.getElementById('inputSection');
-        if (inputSection) {
-            inputSection.style.left = '50%';
-            inputSection.style.top = 'auto';
-            inputSection.style.bottom = '0.5rem';
-            inputSection.style.transform = 'translateX(-50%)';
-        }
-    }
-    
-    // Utility Methods
-    incrementMessageCount() {
-        this.messageCount++;
-        const totalMessagesElement = document.getElementById('totalMessages');
-        if (totalMessagesElement) {
-            totalMessagesElement.textContent = this.messageCount;
-        }
-    }
-    
-    updateAverageResponseTime(newTime) {
-        this.responseTimes.push(newTime);
-        const average = this.responseTimes.reduce((a, b) => a + b, 0) / this.responseTimes.length;
-        const avgResponseTimeElement = document.getElementById('avgResponseTime');
-        if (avgResponseTimeElement) {
-            avgResponseTimeElement.textContent = average.toFixed(1) + 's';
-        }
-    }
-    
-    autoResizeTextarea() {
-        this.style.height = 'auto';
-        this.style.height = Math.min(this.scrollHeight, 120) + 'px';
-    }
-    
-    scrollToBottom(container) {
+
+        var label = document.createElement('span');
+        label.className = 'typing-label';
+        label.textContent = 'Waiting for ' + model.shortName + '…';
+
+        wrapper.appendChild(dots);
+        wrapper.appendChild(label);
+        container.appendChild(wrapper);
+        this.scrollPanel(key);
+        return wrapper;
+    };
+
+    MultiMindWorkspace.prototype.messagesContainer = function (key) {
+        return document.getElementById('messages-' + key);
+    };
+
+    MultiMindWorkspace.prototype.scrollPanel = function (key) {
+        var container = this.messagesContainer(key);
         if (container) {
             container.scrollTop = container.scrollHeight;
         }
-    }
-    
-    focusInput() {
-        const messageInput = document.getElementById('messageInput');
-        messageInput?.focus();
-    }
-    
-    clearAllChats() {
-        if (!confirm('Are you sure you want to clear the current conversation?')) {
-            return;
-        }
-        
-        // Clear current conversation from memory
-        const currentConversation = this.memory.getCurrentConversation();
-        if (currentConversation) {
-            currentConversation.messages = [];
-            this.memory.saveConversations();
-        }
-        
-        // Clear UI
-        this.clearChatInterface();
-        
-        // Update conversation history sidebar
-        this.renderConversationHistory();
-        
-        // Reset statistics for current session
-        this.messageCount = 0;
-        this.responseTimes = [];
-        
-        const totalMessagesElement = document.getElementById('totalMessages');
-        const avgResponseTimeElement = document.getElementById('avgResponseTime');
-        
-        if (totalMessagesElement) totalMessagesElement.textContent = '0';
-        if (avgResponseTimeElement) avgResponseTimeElement.textContent = '0.0s';
-    }
-    
-    // Conversation History Management
-    renderConversationHistory() {
-        const conversations = this.memory.getAllConversations();
-        const historyContainer = document.getElementById('conversationHistory');
-        
-        if (!historyContainer) return;
+    };
 
-        historyContainer.innerHTML = `
-            <div class="conversation-header">
-                <h3 style="margin: 0; font-size: 1.1rem; font-weight: 600; color: #ffffff;">Chat History</h3>
-            </div>
-            <div class="conversations-list">
-                ${conversations.map(conv => `
-                    <div class="conversation-item ${conv.id === this.memory.currentConversationId ? 'active' : ''}" 
-                         onclick="chatInstance.switchToConversation('${conv.id}')">
-                        <div class="conversation-title" 
-                             ondblclick="event.stopPropagation(); chatInstance.startRenameConversation('${conv.id}', this, 'title')"
-                             data-conversation-id="${conv.id}"
-                             title="Double-click to edit title">${conv.title}</div>
-                        <div class="conversation-date" 
-                             ondblclick="event.stopPropagation(); chatInstance.startRenameConversation('${conv.id}', this, 'date')"
-                             data-conversation-id="${conv.id}"
-                             data-raw-date="${conv.updatedAt}"
-                             title="Double-click to edit date">${this.formatDate(conv.updatedAt)}</div>
-                        <div class="conversation-actions">
-                            <button class="edit-title-conversation" onclick="event.stopPropagation(); chatInstance.startRenameConversation('${conv.id}', this.parentElement.parentElement.querySelector('.conversation-title'), 'title')" title="Edit title">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>
-                                </svg>
-                            </button>
-                            <button class="edit-date-conversation" onclick="event.stopPropagation(); chatInstance.startRenameConversation('${conv.id}', this.parentElement.parentElement.querySelector('.conversation-date'), 'date')" title="Edit date">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                                    <line x1="16" y1="2" x2="16" y2="6"/>
-                                    <line x1="8" y1="2" x2="8" y2="6"/>
-                                    <line x1="3" y1="10" x2="21" y2="10"/>
-                                </svg>
-                            </button>
-                            <button class="delete-conversation" onclick="event.stopPropagation(); chatInstance.deleteConversation('${conv.id}')" title="Delete chat">
-                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                `).join('')}
-            </div>
-        `;
-    }
-
-    // Start new conversation
-    startNewConversation() {
-        this.memory.createConversation();
-        this.clearChatInterface();
-        this.renderConversationHistory();
-    }
-
-    // Switch to existing conversation
-    switchToConversation(conversationId) {
-        if (this.memory.switchConversation(conversationId)) {
-            this.loadConversationMessages();
-            this.renderConversationHistory();
+    MultiMindWorkspace.prototype.removeEmptyState = function (key) {
+        var empty = this.emptyStates[key];
+        if (empty && empty.parentNode) {
+            empty.parentNode.removeChild(empty);
         }
-    }
+    };
 
-    // Delete conversation
-    deleteConversation(conversationId) {
-        if (confirm('Are you sure you want to delete this conversation?')) {
-            this.memory.deleteConversation(conversationId);
-            if (conversationId === this.memory.currentConversationId) {
-                this.clearChatInterface();
-            }
-            this.renderConversationHistory();
-        }
-    }
-
-    // Start renaming conversation (title or date)
-    startRenameConversation(conversationId, element, type = 'title') {
-        const currentValue = type === 'title' ? element.textContent : element.dataset.rawDate;
-        const displayValue = element.textContent;
-        
-        // Create input element
-        const input = document.createElement('input');
-        input.className = type === 'title' ? 'conversation-title-input' : 'conversation-date-input';
-        
-        if (type === 'title') {
-            input.type = 'text';
-            input.value = currentValue;
-            input.placeholder = 'Enter chat title...';
-        } else {
-            input.type = 'datetime-local';
-            // Convert ISO string to datetime-local format
-            if (currentValue) {
-                const date = new Date(currentValue);
-                const localDateTime = new Date(date.getTime() - (date.getTimezoneOffset() * 60000));
-                input.value = localDateTime.toISOString().slice(0, 16);
-            }
-        }
-        
-        // Replace element with input
-        element.style.display = 'none';
-        element.parentNode.insertBefore(input, element);
-        
-        // Focus and select text
-        input.focus();
-        if (type === 'title') {
-            input.select();
-        }
-        
-        // Handle input events
-        const finishEdit = () => {
-            let newValue = input.value.trim();
-            let hasChanged = false;
-            
-            if (type === 'title') {
-                hasChanged = newValue && newValue !== currentValue;
-                if (hasChanged) {
-                    this.renameConversation(conversationId, newValue);
-                }
-            } else {
-                if (newValue) {
-                    // Convert datetime-local to ISO string
-                    const newDate = new Date(newValue).toISOString();
-                    hasChanged = newDate !== currentValue;
-                    if (hasChanged) {
-                        this.updateConversationDate(conversationId, newDate);
-                    }
-                }
-            }
-            
-            input.remove();
-            element.style.display = 'block';
-        };
-        
-        const cancelEdit = () => {
-            input.remove();
-            element.style.display = 'block';
-        };
-        
-        input.addEventListener('blur', finishEdit);
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                finishEdit();
-            } else if (e.key === 'Escape') {
-                e.preventDefault();
-                cancelEdit();
+    MultiMindWorkspace.prototype.restoreEmptyStates = function () {
+        var self = this;
+        MODEL_ORDER.forEach(function (key) {
+            var empty = self.emptyStates[key];
+            if (empty && !empty.parentNode) {
+                var container = self.messagesContainer(key);
+                container.appendChild(empty);
+                container.scrollTop = 0;
             }
         });
-    }
+    };
 
-    // Rename conversation
-    renameConversation(conversationId, newTitle) {
-        this.memory.renameConversation(conversationId, newTitle);
-        this.renderConversationHistory();
-    }
+    MultiMindWorkspace.prototype.clearPanelMessages = function () {
+        var self = this;
+        MODEL_ORDER.forEach(function (key) {
+            var container = self.messagesContainer(key);
+            if (container) container.textContent = '';
+        });
+        this.restoreEmptyStates();
+    };
 
-    // Update conversation date
-    updateConversationDate(conversationId, newDate) {
-        this.memory.updateConversationDate(conversationId, newDate);
-        this.renderConversationHistory();
-    }
-
-    // Load messages for current conversation
-    loadCurrentConversation() {
-        const conversation = this.memory.getCurrentConversation();
-        if (conversation && conversation.messages.length > 0) {
-            this.loadConversationMessages();
+    MultiMindWorkspace.prototype.setPanelActionsEnabled = function (key, loading) {
+        var panel = this.panels[key];
+        if (!panel) return;
+        var buttons = panel.querySelectorAll('.panel-actions .icon-button');
+        if (buttons.length >= 2) {
+            buttons[0].disabled = loading || !this.lastResponses[key];
+            buttons[1].disabled = loading || !this.lastRequest[key];
         }
-    }
+    };
 
-    // Load messages for current conversation
-    loadConversationMessages() {
-        const conversation = this.memory.getCurrentConversation();
+    /* -------------------------- prompt enhancement ---------------------- */
+
+    MultiMindWorkspace.prototype.improvePrompt = function () {
+        var self = this;
+        var input = document.getElementById('messageInput');
+        var button = document.getElementById('enhanceButton');
+        var prompt = input.value.trim();
+
+        if (!prompt) {
+            this.notify('Write a prompt first, then improve it.', 'warning');
+            input.focus();
+            return;
+        }
+
+        if (prompt.length > MAX_PROMPT_CHARS) {
+            this.notify('Prompts are limited to ' + MAX_PROMPT_CHARS.toLocaleString() + ' characters.', 'error');
+            return;
+        }
+
+        button.disabled = true;
+
+        fetch(API_BASE + '/enhance', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
+            },
+            body: JSON.stringify({ prompt: prompt })
+        })
+            .then(function (response) {
+                return response.json().catch(function () { return null; }).then(function (data) {
+                    if (!response.ok) {
+                        throw self.errorFromResponse(response.status, data);
+                    }
+                    return data;
+                });
+            })
+            .then(function (data) {
+                if (!data || typeof data.improved_prompt !== 'string' || !data.improved_prompt.trim()) {
+                    throw new Error('The enhancement service returned an empty prompt.');
+                }
+                if (data.improved_prompt.trim() === prompt) {
+                    self.notify('That prompt is already clear. No changes made.', 'info');
+                    return;
+                }
+                input.value = data.improved_prompt.trim();
+                self.resizeInput();
+                input.focus();
+                self.notify('Prompt improved. Review it before sending.', 'success');
+            })
+            .catch(function (error) {
+                self.notify((error && error.message) || 'Prompt enhancement failed.', 'error');
+            })
+            .finally(function () {
+                button.disabled = false;
+            });
+    };
+
+    /* -------------------------- conversations --------------------------- */
+
+    MultiMindWorkspace.prototype.renderConversationHistory = function () {
+        var container = document.getElementById('conversationHistory');
+        var count = document.getElementById('conversationCount');
+        if (!container) return;
+
+        var self = this;
+        var conversations = this.store.all();
+        var filtered = conversations.filter(function (conversation) {
+            if (!self.searchTerm) return true;
+            if (String(conversation.title).toLowerCase().indexOf(self.searchTerm) !== -1) return true;
+            return conversation.messages.some(function (message) {
+                return String(message.content || '').toLowerCase().indexOf(self.searchTerm) !== -1;
+            });
+        });
+
+        if (count) count.textContent = String(conversations.length);
+        container.textContent = '';
+
+        if (!filtered.length) {
+            var empty = document.createElement('p');
+            empty.className = 'conversation-empty';
+            empty.textContent = this.searchTerm
+                ? 'No conversations match that search.'
+                : 'No conversations yet. Start with a prompt below.';
+            container.appendChild(empty);
+            return;
+        }
+
+        filtered.forEach(function (conversation) {
+            var isActive = conversation.id === self.store.currentId;
+
+            var item = document.createElement('div');
+            item.className = 'conversation-item' + (isActive ? ' is-active' : '');
+            item.setAttribute('role', 'button');
+            item.setAttribute('tabindex', '0');
+            item.dataset.id = conversation.id;
+
+            var title = document.createElement('span');
+            title.className = 'conversation-title';
+            title.textContent = conversation.title || 'New conversation';
+
+            var date = document.createElement('span');
+            date.className = 'conversation-date';
+            date.textContent = formatRelativeDate(conversation.updatedAt);
+
+            var actions = document.createElement('div');
+            actions.className = 'conversation-actions';
+
+            var rename = iconButton(
+                'Rename conversation',
+                ['M4 20h4L19 9l-4-4L4 16v4z', 'M13 6l4 4'],
+                'conversation-action'
+            );
+            rename.addEventListener('click', function (event) {
+                event.stopPropagation();
+                self.startRename(conversation.id, title);
+            });
+
+            var remove = iconButton(
+                'Delete conversation',
+                ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13'],
+                'conversation-action is-danger'
+            );
+            remove.addEventListener('click', function (event) {
+                event.stopPropagation();
+                self.deleteConversation(conversation.id);
+            });
+
+            actions.appendChild(rename);
+            actions.appendChild(remove);
+
+            item.appendChild(title);
+            item.appendChild(date);
+            item.appendChild(actions);
+
+            item.addEventListener('click', function () {
+                self.switchConversation(conversation.id);
+            });
+            item.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    self.switchConversation(conversation.id);
+                }
+            });
+
+            container.appendChild(item);
+        });
+    };
+
+    MultiMindWorkspace.prototype.startRename = function (id, titleElement) {
+        var self = this;
+        var conversation = this.store.conversations[id];
         if (!conversation) return;
 
-        this.clearChatInterface();
-        
-        // Group messages and render them
-        const messageGroups = this.groupMessagesByExchange(conversation.messages);
-        messageGroups.forEach(group => this.renderMessageGroup(group));
-    }
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'conversation-title-input';
+        input.maxLength = 120;
+        input.value = conversation.title || '';
 
-    // Group messages by user-AI exchange
-    groupMessagesByExchange(messages) {
-        const groups = [];
-        let currentGroup = null;
-        
-        messages.forEach(message => {
-            if (message.type === 'user') {
-                if (currentGroup) groups.push(currentGroup);
-                currentGroup = { userMessage: message, aiResponses: [] };
-            } else if (currentGroup && message.type === 'ai') {
-                currentGroup.aiResponses.push(message);
-            }
-        });
-        
-        if (currentGroup) groups.push(currentGroup);
-        return groups;
-    }
+        titleElement.style.display = 'none';
+        titleElement.parentNode.insertBefore(input, titleElement);
+        input.focus();
+        input.select();
 
-    // Render a message group (user message + AI responses)
-    renderMessageGroup(group) {
-        // Add user message to all visible chat containers
-        if (this.selectedChatbot === 'all') {
-            Object.keys(this.apiEndpoints).forEach(model => {
-                const container = document.getElementById(`${model}-messages`);
-                if (container) {
-                    this.addMessage(container, group.userMessage.content, 'user');
-                }
-            });
-        } else {
-            const container = document.getElementById(`${this.selectedChatbot}-messages`);
-            if (container) {
-                this.addMessage(container, group.userMessage.content, 'user');
+        var finished = false;
+
+        function finish(save) {
+            if (finished) return;
+            finished = true;
+            var value = input.value.trim();
+            input.remove();
+            titleElement.style.display = '';
+
+            if (save && value && value !== conversation.title) {
+                self.store.rename(id, value);
+                if (id === self.store.currentId) self.updateHeading();
             }
+            self.renderConversationHistory();
         }
 
-        // Add AI responses to their respective containers
-        group.aiResponses.forEach(aiMessage => {
-            if (aiMessage.model) {
-                const container = document.getElementById(`${aiMessage.model}-messages`);
-                if (container) {
-                    this.addMessage(container, aiMessage.content, 'bot');
-                }
+        input.addEventListener('blur', function () { finish(true); });
+        input.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                finish(true);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                finish(false);
             }
         });
-    }
+    };
 
-    // Clear chat interface
-    clearChatInterface() {
-        Object.keys(this.apiEndpoints).forEach(model => {
-            const container = document.getElementById(`${model}-messages`);
-            if (container) container.innerHTML = '';
-        });
-    }
-
-    // Format date for display
-    formatDate(dateString) {
-        const date = new Date(dateString);
-        const now = new Date();
-        const diffTime = Math.abs(now - date);
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        
-        if (diffDays === 1) return 'Today';
-        if (diffDays === 2) return 'Yesterday';
-        if (diffDays <= 7) return `${diffDays} days ago`;
-        return date.toLocaleDateString();
-    }
-
-    // Custom Link Handling
-    setupCustomLinkHandlers(container) {
-        const customLinks = container.querySelectorAll('.custom-link');
-        console.log('Setting up custom link handlers for', customLinks.length, 'links'); // Debug log
-        customLinks.forEach(link => {
-            link.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                console.log('Custom link clicked:', e.target.dataset.url); // Debug log
-                this.showLinkOptionsMenu(e.target, e.target.dataset.url);
-            });
-        });
-    }
-    
-    showLinkOptionsMenu(linkElement, url) {
-        // Remove any existing menu
-        const existingMenu = document.querySelector('.link-options-menu');
-        if (existingMenu) {
-            existingMenu.remove();
-        }
-        
-        // Create options menu
-        const menu = document.createElement('div');
-        menu.className = 'link-options-menu';
-        
-        // Copy Link option
-        const copyOption = document.createElement('div');
-        copyOption.className = 'link-option';
-        copyOption.innerHTML = '<span class="link-option-icon">📋</span><span class="link-option-text">Copy Link</span>';
-        copyOption.addEventListener('click', () => {
-            this.copyLinkToClipboard(url);
-            menu.remove();
-        });
-        
-        // Open Link option
-        const openOption = document.createElement('div');
-        openOption.className = 'link-option';
-        openOption.innerHTML = '<span class="link-option-icon">🔗</span><span class="link-option-text">Open Link</span>';
-        openOption.addEventListener('click', () => {
-            window.open(url, '_blank', 'noopener,noreferrer');
-            menu.remove();
-        });
-        
-        menu.appendChild(copyOption);
-        menu.appendChild(openOption);
-        
-        // Position menu near the clicked link
-        const rect = linkElement.getBoundingClientRect();
-        menu.style.top = (rect.bottom + window.scrollY + 5) + 'px';
-        menu.style.left = rect.left + 'px';
-        
-        // Add to page
-        document.body.appendChild(menu);
-        
-        // Show menu with animation
-        requestAnimationFrame(() => {
-            menu.classList.add('show');
-        });
-        
-        // Close menu when clicking outside
-        const closeMenu = (e) => {
-            if (!menu.contains(e.target) && e.target !== linkElement) {
-                menu.remove();
-                document.removeEventListener('click', closeMenu);
-            }
-        };
-        setTimeout(() => {
-            document.addEventListener('click', closeMenu);
-        }, 100);
-        
-        // Close menu on escape key
-        const closeOnEscape = (e) => {
-            if (e.key === 'Escape') {
-                menu.remove();
-                document.removeEventListener('keydown', closeOnEscape);
-            }
-        };
-        document.addEventListener('keydown', closeOnEscape);
-    }
-    
-    async copyLinkToClipboard(url) {
-        try {
-            await navigator.clipboard.writeText(url);
-            this.showLinkFeedback('Link copied to clipboard! 📋');
-        } catch (err) {
-            // Fallback for older browsers
-            const textArea = document.createElement('textarea');
-            textArea.value = url;
-            textArea.style.position = 'fixed';
-            textArea.style.left = '-999999px';
-            textArea.style.top = '-999999px';
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
+    MultiMindWorkspace.prototype.cancelInFlight = function () {
+        this.generation += 1;
+        var self = this;
+        Object.keys(this.controllers).forEach(function (key) {
             try {
-                document.execCommand('copy');
-                this.showLinkFeedback('Link copied to clipboard! 📋');
-            } catch (err) {
-                this.showLinkFeedback('Failed to copy link');
-            }
-            document.body.removeChild(textArea);
-        }
-    }
-    
-    showLinkFeedback(message) {
-        // Create feedback notification
-        const feedback = document.createElement('div');
-        feedback.className = 'link-feedback';
-        feedback.textContent = message;
-        
-        // Position at bottom right
-        feedback.style.position = 'fixed';
-        feedback.style.bottom = '100px';
-        feedback.style.right = '20px';
-        feedback.style.zIndex = '10000';
-        
-        document.body.appendChild(feedback);
-        
-        // Show with animation
-        requestAnimationFrame(() => {
-            feedback.classList.add('show');
-        });
-        
-        // Hide and remove after 3 seconds
-        setTimeout(() => {
-            feedback.classList.remove('show');
-            setTimeout(() => {
-                if (feedback.parentNode) {
-                    feedback.parentNode.removeChild(feedback);
-                }
-            }, 300);
-        }, 3000);
-    }
-
-    // Debug Methods
-    emergencyReset() {
-        console.log('Emergency reset triggered');
-        this.isProcessing = false;
-        this.updateSendButton(false);
-        console.log('Emergency reset completed');
-    }
-    
-    testAddMessage(model = 'gemini', message = 'Test message from console') {
-        const container = document.getElementById(`${model}-messages`);
-        if (container) {
-            this.addMessage(container, message, 'bot');
-            console.log('Test message added to', model);
-        }
-    }
-    
-    // Test link formatting function
-    testLinkFormatting() {
-        const testMessage = `Here are some useful links:
-        
-• https://www.codecademy.com - Great for learning coding
-• https://www.freecodecamp.org - Free coding courses
-• https://www.udacity.com/courses - Nanodegree programs
-
-Check out https://www.python.org for Python documentation.`;
-        
-        console.log('Testing link formatting...');
-        this.testAddMessage('gemini', testMessage);
-    }
-
-    // Improve Prompt Feature
-    async improvePrompt() {
-        const messageInput = document.getElementById('messageInput');
-        const currentPrompt = messageInput?.value.trim();
-        
-        if (!currentPrompt) {
-            this.showNotification('Please enter a prompt to improve', 'warning');
-            return;
-        }
-        
-        if (this.isProcessing) {
-            this.showNotification('Please wait for current operation to complete', 'info');
-            return;
-        }
-        
-        console.log('Improving prompt:', currentPrompt);
-        
-        // Show tech animation
-        this.showTechAnimation();
-        
-        // Disable button during processing
-        const improveButton = document.getElementById('improvePromptButton');
-        if (improveButton) {
-            improveButton.disabled = true;
-            improveButton.classList.add('processing');
-        }
-        
-        try {
-            const improvedPrompt = await this.callImprovePromptAPI(currentPrompt);
-            
-            if (improvedPrompt && improvedPrompt !== currentPrompt) {
-                // Replace the prompt in the input field
-                messageInput.value = improvedPrompt;
-                this.autoResizeTextarea.call(messageInput);
-                this.showNotification('Prompt improved successfully!', 'success');
-            } else {
-                this.showNotification('Your prompt is already well-structured!', 'info');
-            }
-        } catch (error) {
-            console.error('Error improving prompt:', error);
-            this.showNotification('Failed to improve prompt. Please try again.', 'error');
-        } finally {
-            // Hide animation and re-enable button
-            this.hideTechAnimation();
-            if (improveButton) {
-                improveButton.disabled = false;
-                improveButton.classList.remove('processing');
-            }
-        }
-    }
-
-    async callImprovePromptAPI(prompt) {
-        // List of available AI services for prompt improvement
-        const services = [
-            { name: 'Gemini', url: 'http://localhost:8001/improve-prompt' },
-            { name: 'ChatGPT', url: 'http://localhost:8002/improve-prompt' },
-            { name: 'Claude', url: 'http://localhost:8003/improve-prompt' },
-            { name: 'Grok', url: 'http://localhost:8004/improve-prompt' }
-        ];
-        
-        // Try each service until one works
-        for (const service of services) {
-            try {
-                console.log(`Trying to improve prompt with ${service.name}...`);
-                const response = await fetch(service.url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ prompt })
-                });
-                
-                if (response.ok) {
-                    const data = await response.json();
-                    console.log(`Successfully improved prompt using ${service.name}`);
-                    return data.improved_prompt;
-                }
+                self.controllers[key].abort();
             } catch (error) {
-                console.warn(`Failed to connect to ${service.name}:`, error.message);
-                continue; // Try next service
-            }
-        }
-        
-        // If all services failed
-        throw new Error('All AI services are unavailable. Please make sure at least one backend service is running.');
-    }
-
-    showTechAnimation() {
-        const overlay = document.getElementById('techAnimationOverlay');
-        if (overlay) {
-            overlay.style.display = 'block';
-            this.createNeuralNetwork();
-            this.createCodeStream();
-        }
-    }
-
-    hideTechAnimation() {
-        const overlay = document.getElementById('techAnimationOverlay');
-        if (overlay) {
-            overlay.style.display = 'none';
-        }
-    }
-
-    createNeuralNetwork() {
-        const container = document.getElementById('neuralNetwork');
-        if (!container) return;
-        
-        // Clear existing nodes
-        container.innerHTML = '';
-        
-        // Create neural network nodes
-        const layers = [
-            { nodes: 3, x: 20 },
-            { nodes: 4, x: 100 },
-            { nodes: 3, x: 180 }
-        ];
-        
-        layers.forEach((layer, layerIndex) => {
-            for (let i = 0; i < layer.nodes; i++) {
-                const node = document.createElement('div');
-                node.className = 'neural-node';
-                node.style.left = `${layer.x}px`;
-                node.style.top = `${30 + (i * 30)}px`;
-                node.style.animationDelay = `${layerIndex * 0.3 + i * 0.1}s`;
-                container.appendChild(node);
-                
-                // Create connections to next layer
-                if (layerIndex < layers.length - 1) {
-                    const nextLayer = layers[layerIndex + 1];
-                    for (let j = 0; j < nextLayer.nodes; j++) {
-                        const connection = document.createElement('div');
-                        connection.className = 'neural-connection';
-                        
-                        const startY = 30 + (i * 30) + 6; // +6 for node center
-                        const endY = 30 + (j * 30) + 6;
-                        const length = Math.sqrt(Math.pow(nextLayer.x - layer.x, 2) + Math.pow(endY - startY, 2));
-                        const angle = Math.atan2(endY - startY, nextLayer.x - layer.x) * 180 / Math.PI;
-                        
-                        connection.style.left = `${layer.x + 6}px`;
-                        connection.style.top = `${startY}px`;
-                        connection.style.width = `${length}px`;
-                        connection.style.transform = `rotate(${angle}deg)`;
-                        connection.style.animationDelay = `${(layerIndex * 0.3 + i * 0.1 + j * 0.05)}s`;
-                        
-                        container.appendChild(connection);
-                    }
-                }
+                // Ignore controllers that already settled.
             }
         });
-    }
-
-    createCodeStream() {
-        const container = document.getElementById('codeStream');
-        if (!container) return;
-        
-        container.innerHTML = '';
-        
-        const codeLines = [
-            'if (prompt.clarity < threshold) enhance();',
-            'const optimized = AI.improve(userInput);',
-            'function analyzeSyntax(text) { return parse(text); }',
-            'neural_network.forward_pass(embeddings);',
-            'response = transformer.generate(prompt);',
-            'while (improving) { refine_structure(); }'
-        ];
-        
-        codeLines.forEach((line, index) => {
-            const codeLine = document.createElement('div');
-            codeLine.className = 'code-line';
-            codeLine.textContent = line;
-            codeLine.style.top = `${index * 25 + 10}px`;
-            codeLine.style.animationDelay = `${index * 0.4}s`;
-            container.appendChild(codeLine);
+        this.controllers = {};
+        MODEL_ORDER.forEach(function (key) {
+            self.busy[key] = false;
         });
-    }
+    };
 
-    showNotification(message, type = 'info') {
-        // Create notification element
-        const notification = document.createElement('div');
-        notification.className = `notification notification-${type}`;
-        notification.textContent = message;
-        
-        // Add styles
-        Object.assign(notification.style, {
-            position: 'fixed',
-            top: '20px',
-            right: '20px',
-            padding: '12px 20px',
-            borderRadius: '8px',
-            color: 'white',
-            fontWeight: '500',
-            zIndex: '10001',
-            transform: 'translateX(100%)',
-            transition: 'transform 0.3s ease',
-            maxWidth: '300px',
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)'
-        });
-        
-        // Set background color based on type
-        const colors = {
-            success: '#10b981',
-            error: '#ef4444',
-            warning: '#f59e0b',
-            info: '#3b82f6'
-        };
-        notification.style.background = colors[type] || colors.info;
-        
-        document.body.appendChild(notification);
-        
-        // Show notification
-        setTimeout(() => {
-            notification.style.transform = 'translateX(0)';
-        }, 100);
-        
-        // Hide notification after 4 seconds
-        setTimeout(() => {
-            notification.style.transform = 'translateX(100%)';
-            setTimeout(() => {
-                if (notification.parentNode) {
-                    notification.parentNode.removeChild(notification);
-                }
-            }, 300);
-        }, 4000);
-    }
+    MultiMindWorkspace.prototype.deleteConversation = function (id) {
+        var conversation = this.store.conversations[id];
+        if (!conversation) return;
 
-    // Plus Dropdown Functionality
-    setupPlusDropdown() {
-        const plusButton = document.getElementById('plusButton');
-        const dropdownMenu = document.getElementById('plusDropdownMenu');
-        const dropdownItems = document.querySelectorAll('.dropdown-item');
-        
-        this.activeFeatures = new Set();
-        
-        // Toggle dropdown
-        plusButton?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            this.togglePlusDropdown();
+        if (!window.confirm('Delete “' + conversation.title + '”? This cannot be undone.')) {
+            return;
+        }
+
+        var wasCurrent = id === this.store.currentId;
+        if (wasCurrent) {
+            this.cancelInFlight();
+        }
+        this.store.remove(id);
+
+        if (wasCurrent) {
+            this.clearPanelMessages();
+            this.lastPrompt = '';
+            this.lastRequest = {};
+            this.lastResponses = {};
+            this.updateHeading();
+        }
+
+        this.renderConversationHistory();
+    };
+
+    MultiMindWorkspace.prototype.newConversation = function () {
+        this.cancelInFlight();
+        this.store.create();
+        this.clearPanelMessages();
+        this.lastPrompt = '';
+        this.lastRequest = {};
+        this.lastResponses = {};
+        this.updateHeading();
+        this.renderConversationHistory();
+        this.closeSidebar();
+        this.focusInput();
+    };
+
+    MultiMindWorkspace.prototype.switchConversation = function (id) {
+        if (!this.store.switchTo(id)) return;
+        this.cancelInFlight();
+        this.loadCurrentConversation();
+        this.renderConversationHistory();
+        this.closeSidebar();
+        this.focusInput();
+    };
+
+    MultiMindWorkspace.prototype.clearCurrentConversation = function () {
+        if (!this.store.current()) {
+            this.newConversation();
+            return;
+        }
+        if (!window.confirm('Clear every message in this conversation?')) {
+            return;
+        }
+        this.cancelInFlight();
+        this.store.clearMessages();
+        this.clearPanelMessages();
+        this.lastPrompt = '';
+        this.lastRequest = {};
+        this.lastResponses = {};
+        this.updateHeading();
+        this.renderConversationHistory();
+    };
+
+    MultiMindWorkspace.prototype.loadCurrentConversation = function () {
+        var conversation = this.store.current();
+        this.clearPanelMessages();
+
+        if (!conversation || !conversation.messages.length) {
+            this.updateHeading();
+            return;
+        }
+
+        var self = this;
+        conversation.messages.forEach(function (message) {
+            if (!message || !message.content) return;
+
+            if (message.type === 'user') {
+                MODEL_ORDER.forEach(function (key) {
+                    self.appendUserMessage(key, message.content);
+                });
+            } else if (message.type === 'ai' && message.model && self.panels[message.model]) {
+                self.lastResponses[message.model] = message.content;
+                self.appendAssistantMessage(message.model, message.content);
+                self.setPanelActionsEnabled(message.model, false);
+            }
         });
-        
-        // Handle dropdown item clicks
-        dropdownItems.forEach(item => {
-            item.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const feature = item.dataset.feature;
-                this.handleFeatureSelection(feature, item);
+
+        for (var index = conversation.messages.length - 1; index >= 0; index -= 1) {
+            if (conversation.messages[index].type === 'user') {
+                this.lastPrompt = conversation.messages[index].content;
+                break;
+            }
+        }
+
+        this.updateHeading();
+    };
+
+    MultiMindWorkspace.prototype.updateHeading = function () {
+        var heading = document.getElementById('workspaceHeading');
+        if (!heading) return;
+        var conversation = this.store.current();
+        heading.textContent = conversation && conversation.title
+            ? conversation.title
+            : 'New conversation';
+    };
+
+    /* ----------------------------- selection ---------------------------- */
+
+    MultiMindWorkspace.prototype.selectModel = function (key) {
+        if (key !== 'all' && !MODELS[key]) return;
+        this.selectedModel = key;
+        if (key !== 'all') this.mobileModel = key;
+        this.refreshSelectionUI();
+        this.closeModelMenu();
+        this.focusInput();
+    };
+
+    MultiMindWorkspace.prototype.setMobileModel = function (key) {
+        this.mobileModel = key;
+        this.refreshSelectionUI();
+    };
+
+    MultiMindWorkspace.prototype.refreshSelectionUI = function () {
+        var self = this;
+
+        var pickerLabel = document.getElementById('modelPickerLabel');
+        if (pickerLabel) {
+            pickerLabel.textContent = this.selectedModel === 'all'
+                ? 'All models'
+                : MODELS[this.selectedModel].name;
+        }
+
+        var composerCount = document.getElementById('composerCount');
+        if (composerCount) {
+            composerCount.textContent = this.selectedModel === 'all'
+                ? MODEL_ORDER.length + ' models selected'
+                : '1 model selected';
+        }
+
+        var sendLabel = document.getElementById('sendButtonLabel');
+        if (sendLabel) {
+            sendLabel.textContent = this.selectedModel === 'all'
+                ? 'Send'
+                : 'Send to ' + MODELS[this.selectedModel].shortName;
+        }
+
+        var input = document.getElementById('messageInput');
+        if (input) {
+            input.placeholder = this.selectedModel === 'all'
+                ? 'Ask all models the same question…'
+                : 'Ask ' + MODELS[this.selectedModel].shortName + ' only…';
+        }
+
+        var grid = document.getElementById('responseGrid');
+        if (grid) {
+            grid.classList.toggle('is-single', this.selectedModel !== 'all');
+        }
+
+        MODEL_ORDER.forEach(function (key) {
+            var panel = self.panels[key];
+            var targeted = self.selectedModel === 'all' || self.selectedModel === key;
+            panel.classList.toggle('is-target', targeted);
+            panel.classList.toggle('is-dimmed', !targeted);
+            panel.classList.toggle('is-mobile-active', key === self.mobileModel);
+        });
+
+        document.querySelectorAll('.mobile-model-tab').forEach(function (tab) {
+            var active = tab.dataset.model === self.mobileModel;
+            tab.classList.toggle('is-active', active);
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+
+        var menu = document.getElementById('modelMenu');
+        if (menu) {
+            menu.textContent = '';
+            var allOption = this.createModelOption({
+                key: 'all',
+                name: 'All models',
+                provider: 'Send one prompt to every model',
+                monogram: 'M',
+                accent: 'var(--accent)'
+            }, this.selectedModel === 'all');
+            menu.appendChild(allOption);
+            MODEL_ORDER.forEach(function (key) {
+                menu.appendChild(self.createModelOption(MODELS[key], self.selectedModel === key));
             });
+        }
+    };
+
+    MultiMindWorkspace.prototype.toggleModelMenu = function () {
+        if (this.menuOpen) {
+            this.closeModelMenu();
+        } else {
+            this.openModelMenu();
+        }
+    };
+
+    MultiMindWorkspace.prototype.openModelMenu = function () {
+        var menu = document.getElementById('modelMenu');
+        var button = document.getElementById('modelPickerBtn');
+        if (!menu) return;
+        menu.hidden = false;
+        this.menuOpen = true;
+        button.setAttribute('aria-expanded', 'true');
+    };
+
+    MultiMindWorkspace.prototype.closeModelMenu = function () {
+        var menu = document.getElementById('modelMenu');
+        var button = document.getElementById('modelPickerBtn');
+        if (!menu || !this.menuOpen) return;
+        menu.hidden = true;
+        this.menuOpen = false;
+        if (button) button.setAttribute('aria-expanded', 'false');
+    };
+
+    /* ----------------------------- sidebar ------------------------------ */
+
+    MultiMindWorkspace.prototype.openSidebar = function () {
+        var sidebar = document.getElementById('sidebar');
+        var overlay = document.getElementById('sidebarOverlay');
+        var openButton = document.getElementById('sidebarOpenBtn');
+        sidebar.classList.add('is-open');
+        overlay.classList.add('is-visible');
+        if (openButton) openButton.setAttribute('aria-expanded', 'true');
+    };
+
+    MultiMindWorkspace.prototype.closeSidebar = function () {
+        var sidebar = document.getElementById('sidebar');
+        var overlay = document.getElementById('sidebarOverlay');
+        var openButton = document.getElementById('sidebarOpenBtn');
+        if (!sidebar.classList.contains('is-open')) return;
+        sidebar.classList.remove('is-open');
+        overlay.classList.remove('is-visible');
+        if (openButton) openButton.setAttribute('aria-expanded', 'false');
+    };
+
+    /* ----------------------------- focus mode --------------------------- */
+
+    MultiMindWorkspace.prototype.toggleFocusMode = function () {
+        var shell = document.getElementById('workspaceShell');
+        if (!shell) return;
+        var active = shell.classList.toggle('is-focus');
+        var button = document.getElementById('focusNavBtn');
+        if (button) {
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+        this.closeSidebar();
+        this.focusInput();
+    };
+
+    /* ----------------------------- maximize ----------------------------- */
+
+    MultiMindWorkspace.prototype.toggleMaximize = function (key) {
+        var panel = this.panels[key];
+        if (!panel) return;
+        if (panel.classList.contains('is-maximized')) {
+            this.closeMaximized();
+        } else {
+            this.closeMaximized();
+            panel.classList.add('is-maximized');
+        }
+    };
+
+    MultiMindWorkspace.prototype.closeMaximized = function () {
+        document.querySelectorAll('.model-panel.is-maximized').forEach(function (panel) {
+            panel.classList.remove('is-maximized');
         });
-        
-        // Close dropdown when clicking outside
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.plus-dropdown-container')) {
-                this.closePlusDropdown();
+    };
+
+    /* ----------------------------- utilities ---------------------------- */
+
+    MultiMindWorkspace.prototype.setProcessing = function (processing) {
+        this.isProcessing = processing;
+        var send = document.getElementById('sendButton');
+        var enhance = document.getElementById('enhanceButton');
+        if (send) send.disabled = processing;
+        if (enhance) enhance.disabled = processing;
+        var label = document.getElementById('sendButtonLabel');
+        if (label) {
+            if (processing) {
+                label.textContent = 'Sending…';
+            } else {
+                label.textContent = this.selectedModel === 'all'
+                    ? 'Send'
+                    : 'Send to ' + MODELS[this.selectedModel].shortName;
             }
-        });
-    }
-    
-    togglePlusDropdown() {
-        const plusButton = document.getElementById('plusButton');
-        const dropdownMenu = document.getElementById('plusDropdownMenu');
-        
-        if (dropdownMenu.classList.contains('show')) {
-            this.closePlusDropdown();
+        }
+    };
+
+    MultiMindWorkspace.prototype.resizeInput = function () {
+        var input = document.getElementById('messageInput');
+        if (!input) return;
+        input.style.height = 'auto';
+        input.style.height = Math.min(input.scrollHeight, 180) + 'px';
+    };
+
+    MultiMindWorkspace.prototype.focusInput = function () {
+        var input = document.getElementById('messageInput');
+        if (input) input.focus();
+    };
+
+    MultiMindWorkspace.prototype.copyLatest = function (key) {
+        var text = this.lastResponses[key];
+        if (!text) return;
+        this.copyText(text, MODELS[key].shortName + ' response copied.');
+    };
+
+    MultiMindWorkspace.prototype.copyText = function (text, message) {
+        var self = this;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text)
+                .then(function () { self.notify(message, 'success'); })
+                .catch(function () { self.fallbackCopy(text, message); });
         } else {
-            this.openPlusDropdown();
+            this.fallbackCopy(text, message);
         }
-    }
-    
-    openPlusDropdown() {
-        const plusButton = document.getElementById('plusButton');
-        const dropdownMenu = document.getElementById('plusDropdownMenu');
-        
-        plusButton.classList.add('active');
-        dropdownMenu.classList.add('show');
-    }
-    
-    closePlusDropdown() {
-        const plusButton = document.getElementById('plusButton');
-        const dropdownMenu = document.getElementById('plusDropdownMenu');
-        
-        plusButton.classList.remove('active');
-        dropdownMenu.classList.remove('show');
-    }
-    
-    handleFeatureSelection(feature, itemElement) {
-        switch (feature) {
-            case 'improve-prompt':
-                this.improvePrompt();
-                break;
-            case 'think-longer':
-                this.toggleThinkLonger(itemElement);
-                break;
-            case 'clear-chat':
-                this.clearAllChats();
-                break;
+    };
+
+    MultiMindWorkspace.prototype.fallbackCopy = function (text, message) {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.left = '-9999px';
+        document.body.appendChild(area);
+        area.select();
+        var copied = false;
+        try {
+            copied = document.execCommand('copy');
+        } catch (error) {
+            copied = false;
         }
-        
-        this.closePlusDropdown();
-    }
-    
-    toggleThinkLonger(itemElement) {
-        if (this.activeFeatures.has('think-longer')) {
-            this.activeFeatures.delete('think-longer');
-            itemElement.classList.remove('active');
-            this.showNotification('Think longer disabled', 'info');
-        } else {
-            this.activeFeatures.add('think-longer');
-            itemElement.classList.add('active');
-            this.showNotification('Think longer enabled - AI will process for 8-12 seconds', 'success');
-        }
-        
-        this.updateSelectedFeatures();
-    }
-    
-    updateSelectedFeatures() {
-        const selectedFeaturesContainer = document.getElementById('selectedFeatures');
-        selectedFeaturesContainer.innerHTML = '';
-        
-        this.activeFeatures.forEach(feature => {
-            const indicator = document.createElement('div');
-            indicator.className = 'feature-indicator';
-            indicator.title = this.getFeatureTitle(feature);
-            selectedFeaturesContainer.appendChild(indicator);
+        document.body.removeChild(area);
+        this.notify(copied ? message : 'Copying is not available in this browser.', copied ? 'success' : 'error');
+    };
+
+    MultiMindWorkspace.prototype.notify = function (message, type) {
+        var container = document.getElementById('notifications');
+        if (!container) return;
+
+        var toast = document.createElement('div');
+        toast.className = 'notification is-' + (type || 'info');
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        requestAnimationFrame(function () {
+            toast.classList.add('is-visible');
         });
-    }
-    
-    getFeatureTitle(feature) {
-        const titles = {
-            'think-longer': 'Think Longer Active',
-            'improve-prompt': 'Improve Prompt',
-            'clear-chat': 'Clear Chat'
-        };
-        return titles[feature] || feature;
-    }
-    
-    showThinkingLongerOverlay() {
-        const overlay = document.getElementById('thinkingLongerOverlay');
-        if (overlay) {
-            overlay.style.display = 'block';
+
+        setTimeout(function () {
+            toast.classList.remove('is-visible');
+            setTimeout(function () {
+                if (toast.parentNode) toast.parentNode.removeChild(toast);
+            }, 220);
+        }, 4200);
+    };
+
+    document.addEventListener('DOMContentLoaded', function () {
+        try {
+            window.multiMindWorkspace = new MultiMindWorkspace();
+            window.multiMindWorkspace.init();
+        } catch (error) {
+            var grid = document.getElementById('responseGrid');
+            if (grid) {
+                var failure = document.createElement('p');
+                failure.className = 'conversation-empty';
+                failure.textContent = 'The workspace could not start. Reload the page to try again.';
+                grid.appendChild(failure);
+            }
+            // Keep the console message free of prompts or credentials.
+            console.error('MultiMind workspace failed to initialize:', error && error.message);
         }
-    }
-    
-    hideThinkingLongerOverlay() {
-        const overlay = document.getElementById('thinkingLongerOverlay');
-        if (overlay) {
-            overlay.style.display = 'none';
-        }
-    }
-}
-
-// Enhanced UX Features
-class ChatEnhancements {
-    static addTooltips() {
-        const tooltips = [
-            { id: 'sendButton', text: 'Send message (Enter)' },
-            { id: 'clearButton', text: 'Clear all conversations' },
-            { id: 'messageInput', text: 'Type your message here (Enter to send, Shift+Enter for new line)' },
-            { id: 'dropdownToggle', text: 'Select AI model to send messages to' }
-        ];
-        
-        tooltips.forEach(({ id, text }) => {
-            const element = document.getElementById(id);
-            if (element) element.title = text;
-        });
-    }
-}
-
-// Initialize when DOM is ready
-document.addEventListener('DOMContentLoaded', () => {
-    try {
-        window.multiMindChat = new MultiMindChat();
-        window.chatInstance = window.multiMindChat; // Make it globally accessible
-        ChatEnhancements.addTooltips();
-        console.log('MultiMind Chat initialized successfully!');
-    } catch (error) {
-        console.error('Failed to initialize MultiMind Chat:', error);
-    }
-});
-
-// Handle page visibility and connection changes
-document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && window.multiMindChat) {
-        window.multiMindChat.checkServiceHealth();
-    }
-});
-
-window.addEventListener('online', () => {
-    if (window.multiMindChat) {
-        window.multiMindChat.checkServiceHealth();
-    }
-});
-
-window.addEventListener('offline', () => {
-    console.warn('Internet connection lost. Some features may not work properly.');
-});
+    });
+})();

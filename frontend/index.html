@@ -3,820 +3,799 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>multiminds - World's Most Powerful AIs. One Platform.</title>
-    <meta name="description" content="Access Gemini, ChatGPT, Claude, and Grok simultaneously. Compare responses and unlock the full potential of AI conversation in one beautiful interface.">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="description" content="MultiMind sends one prompt to Gemini, DeepSeek, GPT-OSS and Llama, then places the answers side by side in one calm comparison workspace.">
+    <meta property="og:title" content="MultiMind — One prompt. Multiple perspectives.">
+    <meta property="og:description" content="Compare answers from four AI models side by side in one light, focused workspace.">
+    <meta property="og:type" content="website">
+    <title>MultiMind — One prompt. Multiple perspectives.</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@400;500;600;700;800;900&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300..800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/landing.css">
     <link rel="icon" href="assets/website_logo (2).png" type="image/png">
     <script defer src="js/landing.js"></script>
 </head>
 <body>
-    <!-- Animated Background -->
-    <div class="animated-background">
-        <div class="grid-pattern"></div>
-        <div class="animated-squares">
-            <div class="square square-1"></div>
-            <div class="square square-2"></div>
-            <div class="square square-3"></div>
-            <div class="square square-4"></div>
-            <div class="square square-5"></div>
-            <div class="square square-6"></div>
-            <div class="square square-7"></div>
-            <div class="square square-8"></div>
-        </div>
-        <div class="gradient-orb orb-1"></div>
-        <div class="gradient-orb orb-2"></div>
-        <div class="gradient-orb orb-3"></div>
-    </div>
+    <a class="skip-link" href="#main">Skip to content</a>
 
-    <!-- Navigation -->
-    <nav class="navbar">
-        <div class="container">
-            <div class="nav-brand">
-                <img src="assets/website_logo (2).png" alt="multiminds" class="nav-logo">
-                <span class="nav-title">multiminds</span>
-            </div>
-            <div class="nav-links">
-                <a href="#features" class="nav-link">Features</a>
-                <a href="#pricing" class="nav-link">Pricing</a>
-                <a href="#about" class="nav-link">About</a>
-                <a href="chat.html" class="btn btn-primary">Get Started</a>
-            </div>
-            <button class="mobile-menu-btn" id="mobileMenuBtn">
-                <span></span>
-                <span></span>
-                <span></span>
-            </button>
-        </div>
-    </nav>
+    <svg class="svg-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+        <symbol id="i-arrow" viewBox="0 0 24 24">
+            <path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24">
+            <path d="m5 12.5 4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24">
+            <rect x="4" y="4" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+            <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+            <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+            <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        </symbol>
+        <symbol id="i-spark" viewBox="0 0 24 24">
+            <path d="M12 3.5c.7 4.4 3.1 7.3 7.8 8.1-4.7.8-7.1 3.7-7.8 8.1-.7-4.4-3.1-7.3-7.8-8.1 4.7-.8 7.1-3.7 7.8-8.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        </symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M12 7.5V12l3.2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </symbol>
+        <symbol id="i-focus" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+            <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        </symbol>
+        <symbol id="i-retry" viewBox="0 0 24 24">
+            <path d="M4.8 10.5A7.5 7.5 0 0 1 19 8.2M19.2 13.5A7.5 7.5 0 0 1 5 15.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M19.6 4.5v4.2h-4.2M4.4 19.5v-4.2h4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </symbol>
+        <symbol id="i-key" viewBox="0 0 24 24">
+            <circle cx="8" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M11.5 12H20M16.5 12v3M14 12v2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        </symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24">
+            <rect x="8" y="8" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </symbol>
+        <symbol id="i-send" viewBox="0 0 24 24">
+            <path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </symbol>
+        <defs>
+            <linearGradient id="grad-gemini" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#4285F4"/>
+                <stop offset="40%" stop-color="#9B72CB"/>
+                <stop offset="72%" stop-color="#D96570"/>
+                <stop offset="100%" stop-color="#F2A600"/>
+            </linearGradient>
+        </defs>
+        <symbol id="mark-gemini" viewBox="0 0 24 24">
+            <path fill="url(#grad-gemini)" d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/>
+        </symbol>
+        <symbol id="mark-deepseek" viewBox="0 0 24 24">
+            <path fill="#4D6BFE" d="M23.748 4.651c-.254-.124-.364.113-.512.233-.051.04-.094.09-.137.137-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.155-.708-.311-.955-.65-.172-.24-.219-.509-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.094.172.187.129.323-.082.28-.18.553-.266.833-.055.179-.137.218-.328.14a5.5 5.5 0 0 1-1.737-1.179c-.857-.828-1.631-1.743-2.597-2.46a12 12 0 0 0-.689-.47c-.985-.957.13-1.743.387-1.836.27-.098.094-.433-.778-.428-.872.003-1.67.295-2.687.685a3 3 0 0 1-.465.136 9.6 9.6 0 0 0-2.883-.101c-1.885.21-3.39 1.1-4.497 2.622C.082 8.776-.231 10.854.152 13.02c.403 2.284 1.568 4.175 3.36 5.653 1.857 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.132-.284 4.994-1.86.47.234.962.328 1.78.398.629.058 1.235-.031 1.705-.129.735-.155.684-.836.418-.961-2.155-1.004-1.682-.595-2.112-.926 1.095-1.295 2.768-3.598 3.284-6.733.05-.346.115-.834.108-1.114-.004-.171.035-.238.23-.257a4.2 4.2 0 0 0 1.545-.475c1.397-.763 1.96-2.016 2.093-3.517.02-.23-.004-.467-.247-.588M11.58 18.168c-2.088-1.642-3.101-2.183-3.52-2.16-.39.024-.32.472-.234.763.09.288.207.487.371.74.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.168-1.361-.801-2.5-1.86-3.301-3.306-.775-1.393-1.225-2.888-1.299-4.482-.02-.385.094-.522.477-.592a4.7 4.7 0 0 1 1.53-.038c2.131.311 3.946 1.264 5.467 2.774.868.86 1.525 1.887 2.202 2.89.72 1.066 1.494 2.082 2.48 2.915.348.291.626.513.892.677-.802.09-2.14.109-3.055-.615zm1.001-6.44a.306.306 0 0 1 .415-.287.3.3 0 0 1 .113.074.3.3 0 0 1 .086.214c0 .17-.136.307-.308.307a.303.303 0 0 1-.306-.307m3.11 1.596c-.2.081-.4.151-.591.16a1.25 1.25 0 0 1-.798-.254c-.274-.23-.47-.358-.551-.758a1.7 1.7 0 0 1 .015-.588c.07-.327-.007-.537-.238-.727-.188-.156-.426-.199-.689-.199a.6.6 0 0 1-.254-.078.253.253 0 0 1-.114-.358 1 1 0 0 1 .192-.21c.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.392.451.462.576.685.915.176.264.336.536.446.848.066.194-.02.353-.25.45"/>
+        </symbol>
+        <symbol id="mark-gptoss" viewBox="0 0 24 24">
+            <path fill="#10A37F" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>
+        </symbol>
+        <symbol id="mark-llama" viewBox="0 0 24 24">
+            <path fill="#0866FF" d="M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"/>
+        </symbol>
+        <symbol id="mark-claude" viewBox="0 0 24 24">
+            <path fill="#D97757" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/>
+        </symbol>
+        <symbol id="mark-anthropic" viewBox="0 0 24 24">
+            <path fill="#191919" d="M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z"/>
+        </symbol>
+    </svg>
 
-    <!-- Hero Section -->
-    <section class="hero-section">
-        <div class="container">
-            <div class="hero-grid">
-                <div class="hero-content">
-                    <div class="hero-badge">
-                        <span class="badge-text">Built by Muhammad Younus</span>
-                    </div>
-                    
-                    <h1 class="hero-title">
-                        World's Most <br>
-                        <span class="gradient-text">Powerful AIs.</span><br>
-                        One Platform.
-                    </h1>
-                    
-                    <p class="hero-description">
-                        Stop juggling tabs and subscriptions - MultiMind gives you access to 
-                        all best-in-class AI models for just one connection. That's unlimited 
-                        conversations with multiple AI minds simultaneously.
-                    </p>
-                    
-                    <div class="hero-buttons">
-                        <a href="chat.html" class="btn btn-primary btn-large">
-                            Get Started Now
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M5 12H19M19 12L12 5M19 12L12 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </a>
-                    </div>
-                    
-                    <p class="hero-subtext">Experience smarter & more accurate answers</p>
-                </div>
-                
-                <div class="hero-visual">
-                    <div class="chat-preview">
-                        <div class="chat-window gemini-window">
-                            <div class="window-header">
-                                <img src="assets/gemini_logo.png" alt="Gemini" class="window-icon">
-                                <span class="window-title">Gemini</span>
-                                <div class="window-status online"></div>
+    <header class="site-header" id="siteHeader">
+        <div class="container header-inner">
+            <a class="brand" href="/" aria-label="MultiMind home">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 34 34">
+                        <rect x="0.5" y="0.5" width="33" height="33" rx="10.5" fill="#173f2c"/>
+                        <rect x="8" y="8" width="7.6" height="7.6" rx="2.3" fill="#8fe8bc"/>
+                        <rect x="18.4" y="8" width="7.6" height="7.6" rx="2.3" fill="#ecfff4"/>
+                        <rect x="8" y="18.4" width="7.6" height="7.6" rx="2.3" fill="#ecfff4" fill-opacity="0.62"/>
+                        <rect x="18.4" y="18.4" width="7.6" height="7.6" rx="2.3" fill="#34c77f"/>
+                    </svg>
+                </span>
+                <span class="brand-name">MultiMind</span>
+            </a>
+
+            <nav class="site-nav" id="siteNav" aria-label="Primary">
+                <a href="#product">Product</a>
+                <a href="#models">Models</a>
+                <a href="#features">Features</a>
+                <a href="#how-it-works">How it works</a>
+                <a href="#faq">FAQ</a>
+                <a href="/keys">Bring your keys</a>
+                <a class="nav-cta" href="/chat">
+                    Open workspace
+                    <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                </a>
+            </nav>
+
+            <div class="header-actions">
+                <a class="button button-primary header-cta" href="/chat">
+                    Open workspace
+                    <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                </a>
+                <button class="menu-toggle" id="menuToggle" type="button" aria-label="Open menu" aria-controls="siteNav" aria-expanded="false">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main id="main">
+        <section class="hero" aria-labelledby="hero-heading">
+            <div class="container">
+                <div class="hero-card">
+                    <div class="hero-grid">
+                        <div class="hero-copy">
+                            <p class="hero-badge">
+                                <span class="hero-badge-dot" aria-hidden="true"></span>
+                                Open-source comparison workspace
+                            </p>
+                            <h1 id="hero-heading">One prompt.<br>Multiple perspectives.</h1>
+                            <p class="hero-lead">
+                                Send a single question to Gemini, DeepSeek, GPT-OSS and Llama at once.
+                                Each answer lands in its own panel, so you can compare reasoning, tone
+                                and detail without juggling tabs.
+                            </p>
+                            <div class="hero-actions">
+                                <a class="button button-primary" href="/chat">
+                                    Open the workspace
+                                    <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                                </a>
+                                <a class="button button-secondary" href="#product">See how it compares</a>
                             </div>
-                            <div class="window-content">
-                                <div class="message-preview">
-                                    <p>How does this new tech work?</p>
-                                    <div class="typing-indicator">
-                                        <div class="dot"></div>
-                                        <div class="dot"></div>
-                                        <div class="dot"></div>
+                            <div class="hero-proof">
+                                <span class="proof-marks" aria-hidden="true">
+                                    <span class="proof-mark"><svg><use href="#mark-gemini"></use></svg></span>
+                                    <span class="proof-mark"><svg><use href="#mark-deepseek"></use></svg></span>
+                                    <span class="proof-mark"><svg><use href="#mark-gptoss"></use></svg></span>
+                                    <span class="proof-mark"><svg><use href="#mark-llama"></use></svg></span>
+                                </span>
+                                <span class="proof-copy">Four real models, one shared prompt</span>
+                            </div>
+                        </div>
+
+                        <div class="hero-visual">
+                            <div class="hero-demo" id="heroDemo" role="img" aria-label="Animated product preview: one prompt is sent to Gemini, DeepSeek, GPT-OSS and Llama, and four different sample answers appear side by side.">
+                                <div class="demo-window" aria-hidden="true">
+                                    <div class="demo-chrome">
+                                        <span class="window-dots"><i></i><i></i><i></i></span>
+                                        <span class="window-title">MultiMind workspace</span>
+                                        <span class="window-badge">Product preview</span>
+                                    </div>
+
+                                    <div class="demo-body">
+                                        <aside class="demo-rail">
+                                            <span class="demo-rail-logo">
+                                                <svg viewBox="0 0 34 34">
+                                                    <rect x="0.5" y="0.5" width="33" height="33" rx="10.5" fill="#173f2c"/>
+                                                    <rect x="8" y="8" width="7.6" height="7.6" rx="2.3" fill="#8fe8bc"/>
+                                                    <rect x="18.4" y="8" width="7.6" height="7.6" rx="2.3" fill="#ecfff4"/>
+                                                    <rect x="8" y="18.4" width="7.6" height="7.6" rx="2.3" fill="#ecfff4" fill-opacity="0.62"/>
+                                                    <rect x="18.4" y="18.4" width="7.6" height="7.6" rx="2.3" fill="#34c77f"/>
+                                                </svg>
+                                            </span>
+                                            <span class="demo-rail-icon is-active"><svg class="icon"><use href="#i-grid"></use></svg></span>
+                                            <span class="demo-rail-icon"><svg class="icon"><use href="#i-clock"></use></svg></span>
+                                            <span class="demo-rail-icon"><svg class="icon"><use href="#i-focus"></use></svg></span>
+                                        </aside>
+
+                                        <div class="demo-main">
+                                            <div class="demo-topline">
+                                                <span class="demo-heading">New comparison</span>
+                                                <span class="demo-status" id="demoStatus"><i></i> Ready</span>
+                                            </div>
+
+                                            <div class="demo-composer">
+                                                <div class="demo-composer-head">
+                                                    <span>Your prompt</span>
+                                                    <span class="demo-model-count">4 models selected</span>
+                                                </div>
+                                                <p class="demo-prompt"><span id="demoTyped"></span><span class="demo-caret" id="demoCaret"></span></p>
+                                                <div class="demo-composer-foot">
+                                                    <span class="demo-model-stack">
+                                                        <span><svg><use href="#mark-gemini"></use></svg></span>
+                                                        <span><svg><use href="#mark-deepseek"></use></svg></span>
+                                                        <span><svg><use href="#mark-gptoss"></use></svg></span>
+                                                        <span><svg><use href="#mark-llama"></use></svg></span>
+                                                    </span>
+                                                    <span class="demo-send" id="demoSend">
+                                                        <svg class="icon"><use href="#i-send"></use></svg>
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div class="demo-results">
+                                                <div class="demo-empty" id="demoEmpty">
+                                                    <span class="demo-empty-mark"><svg><use href="#i-grid"></use></svg></span>
+                                                    <p>Four independent answers will appear here.</p>
+                                                </div>
+
+                                                <div class="demo-grid" id="demoGrid">
+                                                    <article class="demo-panel" data-demo-panel="gemini">
+                                                        <header>
+                                                            <span class="model-mark model-mark-sm" style="--brand:#4285F4;--brand-soft:#eef4ff;"><svg><use href="#mark-gemini"></use></svg></span>
+                                                            <div class="demo-panel-title"><strong>Gemini</strong><small>Google</small></div>
+                                                            <span class="panel-state">Thinking</span>
+                                                        </header>
+                                                        <div class="panel-body">
+                                                            <span class="panel-loading"><i></i><i></i><i></i></span>
+                                                            <p class="panel-text"></p>
+                                                        </div>
+                                                        <footer><span>Sample answer</span><svg class="icon"><use href="#i-copy"></use></svg></footer>
+                                                    </article>
+
+                                                    <article class="demo-panel" data-demo-panel="deepseek">
+                                                        <header>
+                                                            <span class="model-mark model-mark-sm" style="--brand:#4D6BFE;--brand-soft:#eef1ff;"><svg><use href="#mark-deepseek"></use></svg></span>
+                                                            <div class="demo-panel-title"><strong>DeepSeek</strong><small>DeepSeek · OpenRouter</small></div>
+                                                            <span class="panel-state">Thinking</span>
+                                                        </header>
+                                                        <div class="panel-body">
+                                                            <span class="panel-loading"><i></i><i></i><i></i></span>
+                                                            <p class="panel-text"></p>
+                                                        </div>
+                                                        <footer><span>Sample answer</span><svg class="icon"><use href="#i-copy"></use></svg></footer>
+                                                    </article>
+
+                                                    <article class="demo-panel" data-demo-panel="gptoss">
+                                                        <header>
+                                                            <span class="model-mark model-mark-sm" style="--brand:#10A37F;--brand-soft:#eafaf4;"><svg><use href="#mark-gptoss"></use></svg></span>
+                                                            <div class="demo-panel-title"><strong>GPT-OSS</strong><small>OpenAI · OpenRouter</small></div>
+                                                            <span class="panel-state">Thinking</span>
+                                                        </header>
+                                                        <div class="panel-body">
+                                                            <span class="panel-loading"><i></i><i></i><i></i></span>
+                                                            <p class="panel-text"></p>
+                                                        </div>
+                                                        <footer><span>Sample answer</span><svg class="icon"><use href="#i-copy"></use></svg></footer>
+                                                    </article>
+
+                                                    <article class="demo-panel" data-demo-panel="llama">
+                                                        <header>
+                                                            <span class="model-mark model-mark-sm" style="--brand:#0866FF;--brand-soft:#eef4ff;"><svg><use href="#mark-llama"></use></svg></span>
+                                                            <div class="demo-panel-title"><strong>Llama</strong><small>Meta · OpenRouter</small></div>
+                                                            <span class="panel-state">Thinking</span>
+                                                        </header>
+                                                        <div class="panel-body">
+                                                            <span class="panel-loading"><i></i><i></i><i></i></span>
+                                                            <p class="panel-text"></p>
+                                                        </div>
+                                                        <footer><span>Sample answer</span><svg class="icon"><use href="#i-copy"></use></svg></footer>
+                                                    </article>
+                                                </div>
+                                            </div>
+
+                                            <div class="demo-done" id="demoDone">
+                                                <span class="demo-done-icon"><svg class="icon"><use href="#i-check"></use></svg></span>
+                                                <span>Comparison complete</span>
+                                                <span class="demo-done-count">4 of 4 responses</span>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        
-                        <div class="chat-window chatgpt-window">
-                            <div class="window-header">
-                                <img src="assets/chatgpt_logo.jpg" alt="ChatGPT" class="window-icon">
-                                <span class="window-title">ChatGPT</span>
-                                <div class="window-status online"></div>
-                            </div>
-                            <div class="window-content">
-                                <div class="message-preview">
-                                    <p>How does this new tech work?</p>
-                                    <div class="ai-response">The technology works by connecting multiple AI models...</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="chat-window claude-window">
-                            <div class="window-header">
-                                <img src="assets/claude_logo.png" alt="Claude" class="window-icon">
-                                <span class="window-title">Claude</span>
-                                <div class="window-status online"></div>
-                            </div>
-                            <div class="window-content">
-                                <div class="message-preview">
-                                    <p>How does this new tech work?</p>
-                                    <div class="ai-response">This innovative approach leverages parallel processing...</div>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="chat-window grok-window">
-                            <div class="window-header">
-                                <img src="assets/grok_logo.jpeg" alt="Grok" class="window-icon">
-                                <span class="window-title">Grok</span>
-                                <div class="window-status online"></div>
-                            </div>
-                            <div class="window-content">
-                                <div class="message-preview">
-                                    <p>How does this new tech work?</p>
-                                    <div class="ai-response">Well, imagine having four brilliant minds working on your question...</div>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- Features Section -->
-    <section class="features-section" id="features">
-        <div class="container">
-            <div class="section-header">
-                <h2 class="section-title">Why Choose MultiMind?</h2>
-                <p class="section-description">
-                    Harness the collective intelligence of the world's leading AI models in one powerful platform.
+        <section class="trust-strip" aria-label="How MultiMind works">
+            <div class="container trust-inner">
+                <p class="trust-label">Built for side-by-side comparison</p>
+                <ul class="trust-points">
+                    <li><span class="trust-check"><svg class="icon"><use href="#i-check"></use></svg></span> One prompt to every selected model</li>
+                    <li><span class="trust-check"><svg class="icon"><use href="#i-check"></use></svg></span> Answers render independently</li>
+                    <li><span class="trust-check"><svg class="icon"><use href="#i-check"></use></svg></span> No account required</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="section models-section" id="models" aria-labelledby="models-heading">
+            <div class="container">
+                <div class="section-head center reveal">
+                    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Available providers</p>
+                    <h2 id="models-heading">Models by these providers.<br>One shared prompt.</h2>
+                    <p>
+                        These are the only integrations configured in the application. We use free-tier
+                        models by default. For any specific model, bring your own OpenRouter key
+                        (<strong>BYOK</strong>) and choose the model you want.
+                    </p>
+                </div>
+
+                <div class="model-ribbon reveal" aria-hidden="true">
+                    <span class="model-pill"><span class="pill-mark" style="--brand:#4285F4;--brand-soft:#eef4ff;"><svg><use href="#mark-gemini"></use></svg></span> Gemini <span class="pill-provider">Google</span></span>
+                    <span class="model-pill"><span class="pill-mark" style="--brand:#4D6BFE;--brand-soft:#eef1ff;"><svg><use href="#mark-deepseek"></use></svg></span> DeepSeek <span class="pill-provider">OpenRouter</span></span>
+                    <span class="model-pill"><span class="pill-mark" style="--brand:#10A37F;--brand-soft:#eafaf4;"><svg><use href="#mark-gptoss"></use></svg></span> GPT-OSS <span class="pill-provider">OpenRouter</span></span>
+                    <span class="model-pill"><span class="pill-mark" style="--brand:#0866FF;--brand-soft:#eef4ff;"><svg><use href="#mark-llama"></use></svg></span> Llama <span class="pill-provider">OpenRouter</span></span>
+                </div>
+
+                <div class="model-grid">
+                    <article class="model-card reveal" style="--brand:#4285F4;--brand-soft:#eef4ff;">
+                        <div class="model-card-top">
+                            <span class="model-mark" aria-hidden="true"><svg><use href="#mark-gemini"></use></svg></span>
+                            <span class="model-chip">Configured</span>
+                        </div>
+                        <h3>Gemini</h3>
+                        <p class="model-provider">Google</p>
+                        <code>gemini-2.0-flash</code>
+                        <p class="model-note">Default free tier. BYOK for other Gemini models.</p>
+                    </article>
+
+                    <article class="model-card reveal" style="--brand:#4D6BFE;--brand-soft:#eef1ff;">
+                        <div class="model-card-top">
+                            <span class="model-mark" aria-hidden="true"><svg><use href="#mark-deepseek"></use></svg></span>
+                            <span class="model-chip">Configured</span>
+                        </div>
+                        <h3>DeepSeek</h3>
+                        <p class="model-provider">DeepSeek via OpenRouter</p>
+                        <code>deepseek/deepseek-chat:free</code>
+                        <p class="model-note">Default free tier. BYOK for other DeepSeek models.</p>
+                    </article>
+
+                    <article class="model-card reveal" style="--brand:#10A37F;--brand-soft:#eafaf4;">
+                        <div class="model-card-top">
+                            <span class="model-mark" aria-hidden="true"><svg><use href="#mark-gptoss"></use></svg></span>
+                            <span class="model-chip">Configured</span>
+                        </div>
+                        <h3>GPT-OSS</h3>
+                        <p class="model-provider">OpenAI via OpenRouter</p>
+                        <code>openai/gpt-oss-20b:free</code>
+                        <p class="model-note">Default free tier. BYOK for other OpenAI models.</p>
+                    </article>
+
+                    <article class="model-card reveal" style="--brand:#0866FF;--brand-soft:#eef4ff;">
+                        <div class="model-card-top">
+                            <span class="model-mark" aria-hidden="true"><svg><use href="#mark-llama"></use></svg></span>
+                            <span class="model-chip">Configured</span>
+                        </div>
+                        <h3>Llama</h3>
+                        <p class="model-provider">Meta via OpenRouter</p>
+                        <code>meta-llama/llama-3.1-405b:free</code>
+                        <p class="model-note">Default free tier. BYOK for other Llama models.</p>
+                    </article>
+                </div>
+
+                <p class="model-footnote reveal">
+                    A missing provider key disables only that provider. The workspace marks it as
+                    unconfigured and keeps the other providers available.
                 </p>
             </div>
-            
-            <div class="features-grid">
-                <div class="feature-card">
-                    <div class="feature-icon-wrapper">
-                        <div class="feature-icon gradient-bg-1">
-                            <div class="feature-icon-inner">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M12 2L13.09 8.26L19 7.27L14.74 12.73L19 18.27L13.09 17.74L12 24L10.91 17.74L5 18.27L9.26 12.73L5 7.27L10.91 8.26L12 2Z" fill="currentColor"/>
-                                </svg>
-                            </div>
-                        </div>
-                        <div class="feature-ai-models">
-                            <img src="assets/gemini_logo.png" alt="Gemini" class="model-mini-logo">
-                            <img src="assets/chatgpt_logo.jpg" alt="ChatGPT" class="model-mini-logo">
-                            <img src="assets/claude_logo.png" alt="Claude" class="model-mini-logo">
-                            <img src="assets/grok_logo.jpeg" alt="Grok" class="model-mini-logo">
-                        </div>
-                    </div>
-                    <h3 class="feature-title">4 Premium AI Models</h3>
-                    <p class="feature-description">
-                        Access Gemini, ChatGPT, Claude, and Grok simultaneously. Compare responses and get diverse perspectives on any topic with the world's leading AI models.
+        </section>
+
+        <section class="section product-section" id="product" aria-labelledby="product-heading">
+            <div class="container">
+                <div class="section-head center reveal">
+                    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Compare mode</p>
+                    <h2 id="product-heading">Every answer, in its own lane.</h2>
+                    <p>
+                        One prompt goes to every selected model at once. Each panel renders as
+                        soon as that model finishes, so you are never blocked by the slowest
+                        provider.
                     </p>
-                    <div class="feature-stats">
-                        <div class="feature-stat">
-                            <span class="stat-number">4</span>
-                            <span class="stat-label">AI Models</span>
-                        </div>
-                        <div class="feature-stat">
-                            <span class="stat-number">∞</span>
-                            <span class="stat-label">Possibilities</span>
-                        </div>
-                    </div>
                 </div>
-                
-                <div class="feature-card">
-                    <div class="feature-icon-wrapper">
-                        <div class="feature-icon gradient-bg-2">
-                            <div class="feature-icon-inner">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M13 2L3 14H12L11 22L21 10H12L13 2Z" fill="currentColor"/>
-                                </svg>
+
+                <div class="showcase-band reveal">
+                    <div class="showcase-toolbar">
+                        <div class="band-title">
+                            <span class="band-icon"><svg class="icon"><use href="#i-grid"></use></svg></span>
+                            <div>
+                                <strong>Side-by-side comparison</strong>
+                                <span>One prompt · four independent panels</span>
                             </div>
                         </div>
-                        <div class="feature-animation">
-                            <div class="speed-indicator">
-                                <div class="speed-line"></div>
-                                <div class="speed-line"></div>
-                                <div class="speed-line"></div>
+                        <div class="band-metrics" aria-hidden="true">
+                            <span>1 prompt</span>
+                            <span>4 models</span>
+                            <span>0 extra tabs</span>
+                        </div>
+                    </div>
+
+                    <div class="showcase-window" aria-hidden="true">
+                        <div class="showcase-chrome">
+                            <span class="window-dots"><i></i><i></i><i></i></span>
+                            <span class="window-title">MultiMind — comparison workspace</span>
+                            <span class="window-badge">Illustrative preview</span>
+                        </div>
+
+                        <div class="showcase-body">
+                            <div class="showcase-head">
+                                <div class="showcase-title">
+                                    <span class="showcase-logo">
+                                        <svg viewBox="0 0 34 34">
+                                            <rect x="0.5" y="0.5" width="33" height="33" rx="10.5" fill="#173f2c"/>
+                                            <rect x="8" y="8" width="7.6" height="7.6" rx="2.3" fill="#8fe8bc"/>
+                                            <rect x="18.4" y="8" width="7.6" height="7.6" rx="2.3" fill="#ecfff4"/>
+                                            <rect x="8" y="18.4" width="7.6" height="7.6" rx="2.3" fill="#ecfff4" fill-opacity="0.62"/>
+                                            <rect x="18.4" y="18.4" width="7.6" height="7.6" rx="2.3" fill="#34c77f"/>
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <span>New comparison</span>
+                                        <strong>Launch messaging</strong>
+                                    </div>
+                                </div>
+                                <span class="showcase-status"><i></i> 4 of 4 responses</span>
                             </div>
-                        </div>
-                    </div>
-                    <h3 class="feature-title">Lightning Fast Responses</h3>
-                    <p class="feature-description">
-                        Send one prompt and watch all four AI models respond simultaneously. Experience the power of parallel AI processing with optimized performance.
-                    </p>
-                    <div class="feature-stats">
-                        <div class="feature-stat">
-                            <span class="stat-number">Under 2s</span>
-                            <span class="stat-label">Response Time</span>
-                        </div>
-                        <div class="feature-stat">
-                            <span class="stat-number">4x</span>
-                            <span class="stat-label">Efficiency</span>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="feature-card">
-                    <div class="feature-icon-wrapper">
-                        <div class="feature-icon gradient-bg-3">
-                            <div class="feature-icon-inner">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
-                                    <polyline points="22,6 12,13 2,6"/>
-                                </svg>
+
+                            <div class="showcase-prompt">
+                                <div class="showcase-prompt-copy">
+                                    <span>Your prompt</span>
+                                    <p>Draft a 40-word launch announcement for a note-taking app called Tidy.</p>
+                                </div>
+                                <span class="showcase-send"><svg class="icon"><use href="#i-send"></use></svg></span>
                             </div>
-                        </div>
-                        <div class="feature-ui-preview">
-                            <div class="ui-element"></div>
-                            <div class="ui-element"></div>
-                            <div class="ui-element"></div>
-                        </div>
-                    </div>
-                    <h3 class="feature-title">Beautiful Interface</h3>
-                    <p class="feature-description">
-                        Enjoy a clean, modern, and responsive design that works perfectly across all devices. Built with attention to detail for the best user experience.
-                    </p>
-                    <div class="feature-stats">
-                        <div class="feature-stat">
-                            <span class="stat-number">100%</span>
-                            <span class="stat-label">Responsive</span>
-                        </div>
-                        <div class="feature-stat">
-                            <span class="stat-number">0</span>
-                            <span class="stat-label">Complexity</span>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="feature-card">
-                    <div class="feature-icon-wrapper">
-                        <div class="feature-icon gradient-bg-4">
-                            <div class="feature-icon-inner">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M12 1L3 5V11C3 16.55 6.84 21.74 12 23C17.16 21.74 21 16.55 21 11V5L12 1ZM10 17L6 13L7.41 11.59L10 14.17L16.59 7.58L18 9L10 17Z" fill="currentColor"/>
-                                </svg>
+
+                            <div class="showcase-grid">
+                                <article class="mock-panel">
+                                    <header>
+                                        <span class="model-mark model-mark-sm" style="--brand:#4285F4;--brand-soft:#eef4ff;"><svg><use href="#mark-gemini"></use></svg></span>
+                                        <div><strong>Gemini</strong><small>Google</small></div>
+                                        <span class="mock-state">Done</span>
+                                    </header>
+                                    <p>Meet Tidy: the note-taking app that turns scattered thoughts into clear next steps. Capture in seconds, find anything later, and share a tidy plan with your team.</p>
+                                    <footer><span class="mock-tag">Structure-first</span><span>2.4s</span></footer>
+                                </article>
+
+                                <article class="mock-panel">
+                                    <header>
+                                        <span class="model-mark model-mark-sm" style="--brand:#4D6BFE;--brand-soft:#eef1ff;"><svg><use href="#mark-deepseek"></use></svg></span>
+                                        <div><strong>DeepSeek</strong><small>DeepSeek · OpenRouter</small></div>
+                                        <span class="mock-state">Done</span>
+                                    </header>
+                                    <p>Tidy turns messy notes into finished work. Capture ideas fast, let the app organise them, and hand your team a clean plan — not another document to read.</p>
+                                    <footer><span class="mock-tag">Benefit-led</span><span>3.1s</span></footer>
+                                </article>
+
+                                <article class="mock-panel">
+                                    <header>
+                                        <span class="model-mark model-mark-sm" style="--brand:#10A37F;--brand-soft:#eafaf4;"><svg><use href="#mark-gptoss"></use></svg></span>
+                                        <div><strong>GPT-OSS</strong><small>OpenAI · OpenRouter</small></div>
+                                        <span class="mock-state">Done</span>
+                                    </header>
+                                    <p>Introducing Tidy — fast capture, automatic structure, and one-click sharing. Built for teams who want their notes to become action, not clutter.</p>
+                                    <footer><span class="mock-tag">Action-first</span><span>2.8s</span></footer>
+                                </article>
+
+                                <article class="mock-panel">
+                                    <header>
+                                        <span class="model-mark model-mark-sm" style="--brand:#0866FF;--brand-soft:#eef4ff;"><svg><use href="#mark-llama"></use></svg></span>
+                                        <div><strong>Llama</strong><small>Meta · OpenRouter</small></div>
+                                        <span class="mock-state">Done</span>
+                                    </header>
+                                    <p>Your notes should do more than sit there. Tidy captures the spark, shapes the plan, and keeps everyone moving. Try Tidy today.</p>
+                                    <footer><span class="mock-tag">Punchy</span><span>2.6s</span></footer>
+                                </article>
                             </div>
-                        </div>
-                        <div class="feature-security">
-                            <div class="security-badge">🔒</div>
-                            <div class="security-badge">🛡️</div>
-                            <div class="security-badge">⚡</div>
-                        </div>
-                    </div>
-                    <h3 class="feature-title">Secure & Reliable</h3>
-                    <p class="feature-description">
-                        Your conversations are processed securely with enterprise-grade APIs. Lightning-fast responses with robust error handling and 99.9% uptime.
-                    </p>
-                    <div class="feature-stats">
-                        <div class="feature-stat">
-                            <span class="stat-number">99.9%</span>
-                            <span class="stat-label">Uptime</span>
-                        </div>
-                        <div class="feature-stat">
-                            <span class="stat-number">256-bit</span>
-                            <span class="stat-label">Encryption</span>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="feature-card">
-                    <div class="feature-icon-wrapper">
-                        <div class="feature-icon gradient-bg-5">
-                            <div class="feature-icon-inner">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                            </div>
-                        </div>
-                        <div class="feature-enhancement">
-                            <div class="enhancement-icon">🚀</div>
-                            <div class="enhancement-arrow">→</div>
-                            <div class="enhancement-icon">✨</div>
-                        </div>
-                    </div>
-                    <h3 class="feature-title">Smart Prompt Enhancement</h3>
-                    <p class="feature-description">
-                        Our AI-powered prompt enhancement analyzes and improves your questions automatically, ensuring you get the most accurate and detailed responses possible.
-                    </p>
-                    <div class="feature-stats">
-                        <div class="feature-stat">
-                            <span class="stat-number">3x</span>
-                            <span class="stat-label">Better Results</span>
-                        </div>
-                        <div class="feature-stat">
-                            <span class="stat-number">Auto</span>
-                            <span class="stat-label">Enhancement</span>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="feature-card">
-                    <div class="feature-icon-wrapper">
-                        <div class="feature-icon gradient-bg-6">
-                            <div class="feature-icon-inner">
-                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" fill="currentColor"/>
-                                </svg>
-                            </div>
-                        </div>
-                        <div class="feature-savings">
-                            <div class="savings-before">$120/mo</div>
-                            <div class="savings-arrow">→</div>
-                            <div class="savings-after">$12/mo</div>
-                        </div>
-                    </div>
-                    <h3 class="feature-title">Massive Cost Savings</h3>
-                    <p class="feature-description">
-                        Instead of paying $20-30 for each AI subscription separately, get access to all premium models for just $12/month. Save over 90% on your AI costs.
-                    </p>
-                    <div class="feature-stats">
-                        <div class="feature-stat">
-                            <span class="stat-number">90%</span>
-                            <span class="stat-label">Cost Savings</span>
-                        </div>
-                        <div class="feature-stat">
-                            <span class="stat-number">$108</span>
-                            <span class="stat-label">Saved/Month</span>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <!-- Pricing Section -->
-    <section class="pricing-section" id="pricing">
-        <div class="container">
-            <div class="section-header">
-                <h2 class="section-title">Choose Your AI Experience</h2>
-                <p class="section-description">
-                    Start free, upgrade when you're ready. All plans include access to premium AI models.
-                </p>
-            </div>
+        <section class="section features-section" id="features" aria-labelledby="features-heading">
+            <div class="container">
+                <div class="features-shell">
+                    <div class="section-head center reveal">
+                        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Core capabilities</p>
+                        <h2 id="features-heading">Everything comparison needs.</h2>
+                        <p>No chat overload. Just the controls that help you read, judge and keep the best answer.</p>
+                    </div>
 
-            <!-- Pricing Toggle -->
-            <div class="pricing-toggle">
-                <div class="toggle-wrapper">
-                    <span class="toggle-label">Monthly</span>
-                    <div class="toggle-switch">
-                        <input type="checkbox" id="pricingToggle" class="toggle-input">
-                        <label for="pricingToggle" class="toggle-slider"></label>
-                    </div>
-                    <span class="toggle-label">
-                        Annual 
-                        <span class="discount-badge">Save 20%</span>
-                    </span>
-                </div>
-            </div>
-            
-            <div class="pricing-grid">
-                <!-- Free Plan -->
-                <div class="pricing-card basic-plan">
-                    <div class="card-header">
-                        <h3 class="plan-name">Starter</h3>
-                        <p class="plan-description">Perfect for trying out MultiMind</p>
-                        <div class="plan-price">
-                            <span class="price-amount">$0</span>
-                            <span class="price-period">/month</span>
-                        </div>
-                    </div>
-                    <div class="card-features">
-                        <ul class="features-list">
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                10 messages per day
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                4 AI models access
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                Side-by-side comparison
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                Basic support
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="card-footer">
-                        <a href="chat.html" class="btn btn-outline btn-full">Get Started Free</a>
-                    </div>
-                </div>
-
-                <!-- Pro Plan -->
-                <div class="pricing-card pro-plan featured">
-                    <div class="popular-badge">Most Popular</div>
-                    <div class="card-header">
-                        <div class="plan-icons">
-                            <img src="assets/chatgpt_logo.jpg" alt="ChatGPT" class="plan-icon">
-                            <img src="assets/gemini_logo.png" alt="Gemini" class="plan-icon">
-                            <img src="assets/claude_logo.png" alt="Claude" class="plan-icon">
-                            <img src="assets/grok_logo.png" alt="Grok" class="plan-icon">
-                        </div>
-                        <h3 class="plan-name">Professional</h3>
-                        <p class="plan-description">For power users and professionals</p>
-                        <div class="plan-price">
-                            <span class="price-amount monthly-price">$12</span>
-                            <span class="price-amount yearly-price hidden">$10</span>
-                            <span class="price-period">/month</span>
-                        </div>
-                        <div class="yearly-savings hidden">
-                            <span class="original-yearly">$144/year</span>
-                            <span class="discounted-yearly">$120/year</span>
-                        </div>
-                    </div>
-                    <div class="card-features">
-                        <ul class="features-list">
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                <strong>Unlimited messages</strong>
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                All premium AI models
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                Priority processing
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                Advanced prompt enhancement
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                Image generation & analysis
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                Premium support
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="card-footer">
-                        <a href="chat.html" class="btn btn-primary btn-full">Start Free Trial</a>
-                        <p class="trial-info">7-day free trial, cancel anytime</p>
-                    </div>
-                </div>
-
-                <!-- Enterprise Plan -->
-                <div class="pricing-card enterprise-plan">
-                    <div class="card-header">
-                        <h3 class="plan-name">Enterprise</h3>
-                        <p class="plan-description">For teams and organizations</p>
-                        <div class="plan-price">
-                            <span class="price-amount">Custom</span>
-                        </div>
-                    </div>
-                    <div class="card-features">
-                        <ul class="features-list">
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                Everything in Professional
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                Custom AI model training
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                Team collaboration tools
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                API access & integrations
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                Dedicated account manager
-                            </li>
-                            <li class="feature-item">
-                                <svg class="feature-icon" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                                </svg>
-                                SLA guarantees
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="card-footer">
-                        <a href="#" class="btn btn-outline btn-full">Contact Sales</a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Value Proposition -->
-            <div class="value-proposition">
-                <div class="comparison-card">
-                    <div class="comparison-header">
-                        <h3>Why choose MultiMind over individual subscriptions?</h3>
-                    </div>
-                    <div class="comparison-content">
-                        <div class="comparison-item">
-                            <div class="comparison-point">
-                                <span class="comparison-icon save">💰</span>
-                                <div class="comparison-text">
-                                    <strong>Save $100+ monthly</strong>
-                                    <p>Individual AI subscriptions cost $20-30 each. Get all 4 for just $12/month.</p>
+                    <div class="feature-grid">
+                        <article class="feature-card is-wide reveal">
+                            <div class="feature-visual visual-parallel" aria-hidden="true">
+                                <div class="mini-prompt">
+                                    <span class="mini-prompt-dot"></span>
+                                    <span>Compare these two plans…</span>
+                                    <span class="mini-send"><svg class="icon"><use href="#i-send"></use></svg></span>
+                                </div>
+                                <div class="mini-columns">
+                                    <div class="mini-column">
+                                        <span class="mini-col-head"><i style="--dot:#4285F4;"></i> Gemini</span>
+                                        <span class="mini-line"></span><span class="mini-line"></span><span class="mini-line short"></span>
+                                        <span class="mini-cursor"></span>
+                                    </div>
+                                    <div class="mini-column">
+                                        <span class="mini-col-head"><i style="--dot:#4D6BFE;"></i> DeepSeek</span>
+                                        <span class="mini-line"></span><span class="mini-line"></span><span class="mini-line short"></span>
+                                        <span class="mini-cursor delay-1"></span>
+                                    </div>
+                                    <div class="mini-column">
+                                        <span class="mini-col-head"><i style="--dot:#10A37F;"></i> GPT-OSS</span>
+                                        <span class="mini-line"></span><span class="mini-line"></span><span class="mini-line short"></span>
+                                        <span class="mini-cursor delay-2"></span>
+                                    </div>
+                                    <div class="mini-column">
+                                        <span class="mini-col-head"><i style="--dot:#0866FF;"></i> Llama</span>
+                                        <span class="mini-line"></span><span class="mini-line"></span><span class="mini-line short"></span>
+                                        <span class="mini-cursor delay-3"></span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                        <div class="comparison-item">
-                            <div class="comparison-point">
-                                <span class="comparison-icon efficiency">⚡</span>
-                                <div class="comparison-text">
-                                    <strong>10x more efficient</strong>
-                                    <p>Compare responses instantly instead of switching between tabs and platforms.</p>
+                            <h3>Parallel by default</h3>
+                            <p>Send one prompt to every selected model at once. Each answer streams into its own panel as soon as its request completes.</p>
+                        </article>
+
+                        <article class="feature-card is-wide reveal">
+                            <div class="feature-visual visual-retry" aria-hidden="true">
+                                <div class="retry-row">
+                                    <span class="retry-mark"><svg><use href="#mark-gemini"></use></svg></span>
+                                    <div class="retry-copy"><strong>Gemini</strong><span>Answer ready</span></div>
+                                    <span class="retry-state is-ok">Done</span>
+                                </div>
+                                <div class="retry-row">
+                                    <span class="retry-mark"><svg><use href="#mark-deepseek"></use></svg></span>
+                                    <div class="retry-copy"><strong>DeepSeek</strong><span>Answer ready</span></div>
+                                    <span class="retry-state is-ok">Done</span>
+                                </div>
+                                <div class="retry-row is-muted">
+                                    <span class="retry-mark"><svg><use href="#mark-gptoss"></use></svg></span>
+                                    <div class="retry-copy"><strong>GPT-OSS</strong><span>Provider key not configured</span></div>
+                                    <span class="retry-button"><svg class="icon"><use href="#i-retry"></use></svg> Retry</span>
+                                </div>
+                                <div class="retry-row">
+                                    <span class="retry-mark"><svg><use href="#mark-llama"></use></svg></span>
+                                    <div class="retry-copy"><strong>Llama</strong><span>Answer ready</span></div>
+                                    <span class="retry-state is-ok">Done</span>
                                 </div>
                             </div>
-                        </div>
-                        <div class="comparison-item">
-                            <div class="comparison-point">
-                                <span class="comparison-icon quality">🎯</span>
-                                <div class="comparison-text">
-                                    <strong>Better results</strong>
-                                    <p>Get diverse perspectives and choose the best answer from multiple AI models.</p>
+                            <h3>Failures stay in one panel</h3>
+                            <p>A slow or unavailable provider never hides the others. Retry that provider alone without resending the prompt to the whole group.</p>
+                        </article>
+
+                        <article class="feature-card reveal">
+                            <div class="feature-visual visual-enhance" aria-hidden="true">
+                                <div class="enhance-box">
+                                    <span class="enhance-label">Rough prompt</span>
+                                    <span class="enhance-text">help me write a launch note</span>
+                                </div>
+                                <span class="enhance-arrow"><svg class="icon"><use href="#i-spark"></use></svg></span>
+                                <div class="enhance-box is-improved">
+                                    <span class="enhance-label">Improved prompt</span>
+                                    <span class="enhance-text">Write a 40-word launch note for a note-taking app. Confident, warm, one clear CTA.</span>
                                 </div>
                             </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
+                            <h3>Prompt enhancer</h3>
+                            <p>Turn a rough idea into a clearer, more specific prompt before you spend four model calls on it.</p>
+                        </article>
 
-    <!-- CTA Section -->
-    <section class="cta-section">
-        <div class="cta-background">
-            <div class="cta-gradient-orb cta-orb-1"></div>
-            <div class="cta-gradient-orb cta-orb-2"></div>
-            <div class="cta-gradient-orb cta-orb-3"></div>
-        </div>
-        <div class="container">
-            <div class="cta-content">
-                <div class="cta-badge">
-                    <span class="cta-badge-icon">🚀</span>
-                    <span class="cta-badge-text">Join 10,000+ AI Enthusiasts</span>
-                </div>
-                
-                <h2 class="cta-title">
-                    Ready to Experience the Future of 
-                    <span class="cta-gradient-text">AI Conversation?</span>
-                </h2>
-                
-                <p class="cta-description">
-                    Stop switching between tabs and paying for multiple subscriptions. 
-                    Get instant access to all premium AI models in one powerful platform.
-                </p>
-                
-                <div class="cta-stats">
-                    <div class="cta-stat">
-                        <div class="stat-number">4</div>
-                        <div class="stat-label">Premium AI Models</div>
-                    </div>
-                    <div class="cta-stat">
-                        <div class="stat-number">10K+</div>
-                        <div class="stat-label">Happy Users</div>
-                    </div>
-                    <div class="cta-stat">
-                        <div class="stat-number">90%</div>
-                        <div class="stat-label">Cost Savings</div>
-                    </div>
-                </div>
-                
-                <div class="cta-buttons">
-                    <a href="chat.html" class="btn btn-cta-primary">
-                        <span class="btn-text">Start Free Trial</span>
-                        <svg class="btn-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M5 12H19M19 12L12 5M19 12L12 19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        </svg>
-                    </a>
-                    <a href="#pricing" class="btn btn-cta-secondary">
-                        View Pricing
-                    </a>
-                </div>
-                
-                <div class="cta-trust">
-                    <div class="trust-item">
-                        <svg class="trust-icon" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M10 1l3 6 6 1-4.5 4.5 1 6.5-5.5-3-5.5 3 1-6.5L1 8l6-1 3-6z" clip-rule="evenodd"/>
-                        </svg>
-                        <span>7-day free trial</span>
-                    </div>
-                    <div class="trust-item">
-                        <svg class="trust-icon" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
-                        </svg>
-                        <span>No credit card required</span>
-                    </div>
-                    <div class="trust-item">
-                        <svg class="trust-icon" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
-                        </svg>
-                        <span>Cancel anytime</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
+                        <article class="feature-card reveal">
+                            <div class="feature-visual visual-history" aria-hidden="true">
+                                <div class="history-row is-active"><svg class="icon"><use href="#i-clock"></use></svg><span>Launch messaging</span><small>4</small></div>
+                                <div class="history-row"><svg class="icon"><use href="#i-clock"></use></svg><span>Vector databases</span><small>4</small></div>
+                                <div class="history-row"><svg class="icon"><use href="#i-clock"></use></svg><span>Trip planning</span><small>4</small></div>
+                                <div class="history-row"><svg class="icon"><use href="#i-clock"></use></svg><span>Code review notes</span><small>4</small></div>
+                            </div>
+                            <h3>Local history</h3>
+                            <p>Create, rename, search and delete conversations. History is stored in your browser, not an account.</p>
+                        </article>
 
-    <!-- Footer -->
-    <footer class="footer" id="about">
-        <div class="footer-background">
-            <div class="footer-gradient-overlay"></div>
-            <div class="footer-pattern"></div>
-        </div>
-        
-        <div class="container">
-            <div class="footer-content">
-                <div class="footer-brand">
-                    <div class="footer-logo">
-                        <div class="footer-logo-wrapper">
-                            <img src="assets/website_logo (2).png" alt="multiminds" class="footer-logo-img">
-                            <div class="footer-logo-glow"></div>
-                        </div>
-                        <span class="footer-logo-text">multiminds</span>
-                    </div>
-                    <p class="footer-description">
-                        Revolutionizing AI interaction by bringing the world's most powerful AI models 
-                        together in one seamless platform. Built by AI enthusiasts for the future.
-                    </p>
-                    
-                    <div class="footer-ai-models">
-                        <span class="footer-models-label">Powered by:</span>
-                        <div class="footer-models-grid">
-                            <div class="footer-model-item">
-                                <img src="assets/chatgpt_logo.jpg" alt="ChatGPT" class="footer-model-logo">
-                                <span>ChatGPT</span>
+                        <article class="feature-card reveal">
+                            <div class="feature-visual visual-focus" aria-hidden="true">
+                                <div class="focus-tabs">
+                                    <span class="focus-tab is-active">All providers</span>
+                                    <span class="focus-tab">Gemini</span>
+                                    <span class="focus-tab">DeepSeek</span>
+                                    <span class="focus-tab">GPT-OSS</span>
+                                    <span class="focus-tab">Llama</span>
+                                </div>
+                                <div class="focus-marks">
+                                    <span><svg><use href="#mark-gemini"></use></svg></span>
+                                    <span><svg><use href="#mark-deepseek"></use></svg></span>
+                                    <span><svg><use href="#mark-gptoss"></use></svg></span>
+                                    <span><svg><use href="#mark-llama"></use></svg></span>
+                                </div>
                             </div>
-                            <div class="footer-model-item">
-                                <img src="assets/gemini_logo.png" alt="Gemini" class="footer-model-logo">
-                                <span>Gemini</span>
+                            <h3>Compare or focus</h3>
+                            <p>Send to all four providers, or switch to one when you only need a single answer. Ctrl + 1–5 changes the selection.</p>
+                        </article>
+
+                        <article class="feature-card reveal">
+                            <div class="feature-visual visual-keys" aria-hidden="true">
+                                <div class="keys-row"><span class="key-chip">Enter</span><span>Send</span></div>
+                                <div class="keys-row"><span class="key-chip">Shift + Enter</span><span>New line</span></div>
+                                <div class="keys-row"><span class="key-chip">Ctrl + 1–5</span><span>Switch model</span></div>
                             </div>
-                            <div class="footer-model-item">
-                                <img src="assets/claude_logo.png" alt="Claude" class="footer-model-logo">
-                                <span>Claude</span>
-                            </div>
-                            <div class="footer-model-item">
-                                <img src="assets/grok_logo.png" alt="Grok" class="footer-model-logo">
-                                <span>Grok</span>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="footer-social">
-                        <h4 class="footer-social-title">Connect with us</h4>
-                        <div class="footer-social-links">
-                            <a href="#" class="footer-social-link" aria-label="Twitter">
-                                <svg viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/>
-                                </svg>
-                            </a>
-                            <a href="#" class="footer-social-link" aria-label="GitHub">
-                                <svg viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
-                                </svg>
-                            </a>
-                            <a href="#" class="footer-social-link" aria-label="LinkedIn">
-                                <svg viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-                                </svg>
-                            </a>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="footer-links">
-                    <div class="footer-column">
-                        <h4 class="footer-column-title">
-                            <span class="column-icon">🚀</span>
-                            Product
-                        </h4>
-                        <ul class="footer-column-links">
-                            <li><a href="#features">Features</a></li>
-                            <li><a href="#pricing">Pricing</a></li>
-                            <li><a href="chat.html">Live Demo</a></li>
-                            <li><a href="#">API Access</a></li>
-                            <li><a href="#">Integrations</a></li>
-                        </ul>
-                    </div>
-                    
-                    <div class="footer-column">
-                        <h4 class="footer-column-title">
-                            <span class="column-icon">🏢</span>
-                            Company
-                        </h4>
-                        <ul class="footer-column-links">
-                            <li><a href="#about">About Us</a></li>
-                            <li><a href="#">Our Story</a></li>
-                            <li><a href="#">Careers</a></li>
-                            <li><a href="#">Press Kit</a></li>
-                            <li><a href="#">Blog</a></li>
-                        </ul>
-                    </div>
-                    
-                    <div class="footer-column">
-                        <h4 class="footer-column-title">
-                            <span class="column-icon">🤝</span>
-                            Support
-                        </h4>
-                        <ul class="footer-column-links">
-                            <li><a href="#">Help Center</a></li>
-                            <li><a href="#">Community</a></li>
-                            <li><a href="#">Contact Us</a></li>
-                            <li><a href="#">System Status</a></li>
-                            <li><a href="#">Bug Reports</a></li>
-                        </ul>
-                    </div>
-                    
-                    <div class="footer-column">
-                        <h4 class="footer-column-title">
-                            <span class="column-icon">📋</span>
-                            Legal
-                        </h4>
-                        <ul class="footer-column-links">
-                            <li><a href="#">Privacy Policy</a></li>
-                            <li><a href="#">Terms of Service</a></li>
-                            <li><a href="#">Cookie Policy</a></li>
-                            <li><a href="#">GDPR Compliance</a></li>
-                            <li><a href="#">Security</a></li>
-                        </ul>
+                            <h3>Keyboard first</h3>
+                            <p>Keep your hands on the prompt. Send, add a line and change the active model without reaching for the mouse.</p>
+                        </article>
                     </div>
                 </div>
             </div>
-            
-            <div class="footer-bottom">
-                <div class="footer-bottom-content">
-                    <div class="footer-copyright">
-                        <p>&copy; 2025 MultiMind. All rights reserved.</p>
-                        <p class="footer-built-by">
-                            Built with <span class="heart">❤️</span> by 
-                            <span class="developer-name">Muhammad Younus</span>
+        </section>
+
+        <section class="section how-section" id="how-it-works" aria-labelledby="works-heading">
+            <div class="container">
+                <div class="section-head center reveal">
+                    <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> How it works</p>
+                    <h2 id="works-heading">Three steps. No new workflow.</h2>
+                </div>
+
+                <ol class="steps">
+                    <li class="step reveal">
+                        <span class="step-index">01</span>
+                        <span class="step-icon"><svg class="icon"><use href="#i-grid"></use></svg></span>
+                        <h3>Choose your models</h3>
+                        <p>Keep all four in play, or focus a single model when you only need one answer.</p>
+                    </li>
+                    <li class="step reveal">
+                        <span class="step-index">02</span>
+                        <span class="step-icon"><svg class="icon"><use href="#i-spark"></use></svg></span>
+                        <h3>Write one prompt</h3>
+                        <p>Ask normally. Improve the prompt in place if you want more specific instructions before sending.</p>
+                    </li>
+                    <li class="step reveal">
+                        <span class="step-index">03</span>
+                        <span class="step-icon"><svg class="icon"><use href="#i-focus"></use></svg></span>
+                        <h3>Compare and refine</h3>
+                        <p>Read the answers side by side, copy the one you trust, retry a failure, and keep the conversation going.</p>
+                    </li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="section value-section" aria-labelledby="value-heading">
+            <div class="container">
+                <div class="value-band reveal">
+                    <div class="value-copy">
+                        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Open source</p>
+                        <h2 id="value-heading">No subscription.<br>No lock-in.</h2>
+                        <p>
+                            MultiMind is an open-source comparison workspace. There is no billing
+                            system, no account, and no model bundle to buy.
                         </p>
+                        <a class="button button-primary" href="https://github.com/myousafmarfani/multi-mind-application" target="_blank" rel="noopener noreferrer">
+                            View the repository
+                            <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                        </a>
                     </div>
-                    
-                    <div class="footer-badges">
-                        <div class="footer-badge">
-                            <span class="badge-icon">🔒</span>
-                            <span>Enterprise Security</span>
-                        </div>
-                        <div class="footer-badge">
-                            <span class="badge-icon">⚡</span>
-                            <span>99.9% Uptime</span>
-                        </div>
-                        <div class="footer-badge">
-                            <span class="badge-icon">🌍</span>
-                            <span>Global CDN</span>
-                        </div>
+                    <ul class="value-list">
+                        <li>
+                            <span class="value-icon"><svg class="icon"><use href="#i-key"></use></svg></span>
+                            <div>
+                                <h3>Bring your own keys</h3>
+                                <p>Use your own provider keys on the <a href="/keys">BYOK page</a> to compare any models. Keys stay in memory and are used once.</p>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="value-icon"><svg class="icon"><use href="#i-clock"></use></svg></span>
+                            <div>
+                                <h3>History stays on your device</h3>
+                                <p>Conversations are stored in your browser — not in a MultiMind account.</p>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="value-icon"><svg class="icon"><use href="#i-check"></use></svg></span>
+                            <div>
+                                <h3>Only your configured models</h3>
+                                <p>A missing provider key disables one model and leaves the rest available.</p>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section class="section faq-section" id="faq" aria-labelledby="faq-heading">
+            <div class="container">
+                <div class="faq-layout">
+                    <div class="faq-intro reveal">
+                        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> FAQ</p>
+                        <h2 id="faq-heading">Questions about <span class="accent-text">MultiMind</span>?</h2>
+                        <p>Short answers about accounts, data, models and mobile use.</p>
+                        <a class="inline-link" href="/chat">
+                            Open the workspace
+                            <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                        </a>
                     </div>
+
+                    <div class="faq-list">
+                        <details open>
+                            <summary>Do I need an account?</summary>
+                            <p>No. MultiMind does not implement accounts. Conversations are stored in your browser's local storage.</p>
+                        </details>
+                        <details>
+                            <summary>Where do my prompts go?</summary>
+                            <p>In the standard workspace, prompts are sent through the MultiMind server using server-side provider keys. On the <a href="/keys">BYOK page</a>, your own key is sent once per request, used, and never stored.</p>
+                        </details>
+                        <details>
+                            <summary>Which providers are actually available?</summary>
+                            <p>Gemini (Google), DeepSeek (OpenRouter), GPT-OSS (OpenRouter) and Llama (OpenRouter). We use free-tier models by default. For any specific model, bring your own OpenRouter key (BYOK) and choose the model you want. If a provider key is missing, only that provider is disabled.</p>
+                        </details>
+                        <details>
+                            <summary>What happens when a model fails?</summary>
+                            <p>The failure is shown inside that model's panel with a retry action. The other models continue normally.</p>
+                        </details>
+                        <details>
+                            <summary>Does it work on a phone?</summary>
+                            <p>Yes. The workspace switches to model tabs with one focused response panel instead of squeezing four columns onto a small screen.</p>
+                        </details>
+                        <details>
+                            <summary>Is there a pricing plan?</summary>
+                            <p>No billing or subscription system is implemented, so no pricing plans are advertised. This is an open-source project; provider usage is governed by your own provider accounts.</p>
+                        </details>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="cta-section" aria-labelledby="cta-heading">
+            <div class="container">
+                <div class="cta-card reveal">
+                    <span class="cta-marks" aria-hidden="true">
+                        <span><svg><use href="#mark-gemini"></use></svg></span>
+                        <span><svg><use href="#mark-deepseek"></use></svg></span>
+                        <span><svg><use href="#mark-gptoss"></use></svg></span>
+                        <span><svg><use href="#mark-llama"></use></svg></span>
+                    </span>
+                    <h2 id="cta-heading">Ask once. Read four answers.</h2>
+                    <p>Open the workspace and send your first prompt to every configured model.</p>
+                    <a class="button button-primary" href="/chat">
+                        Open the workspace
+                        <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                    </a>
+                    <p class="cta-note">No account required · History stays in your browser</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <div class="footer-top">
+                <div class="footer-brand">
+                    <a class="brand" href="/" aria-label="MultiMind home">
+                        <span class="brand-mark" aria-hidden="true">
+                            <svg viewBox="0 0 34 34">
+                                <rect x="0.5" y="0.5" width="33" height="33" rx="10.5" fill="#173f2c"/>
+                                <rect x="8" y="8" width="7.6" height="7.6" rx="2.3" fill="#8fe8bc"/>
+                                <rect x="18.4" y="8" width="7.6" height="7.6" rx="2.3" fill="#ecfff4"/>
+                                <rect x="8" y="18.4" width="7.6" height="7.6" rx="2.3" fill="#ecfff4" fill-opacity="0.62"/>
+                                <rect x="18.4" y="18.4" width="7.6" height="7.6" rx="2.3" fill="#34c77f"/>
+                            </svg>
+                        </span>
+                        <span class="brand-name">MultiMind</span>
+                    </a>
+                    <p>One prompt. Multiple perspectives.</p>
+                </div>
+
+                <nav class="footer-nav" aria-label="Footer">
+                    <div class="footer-col">
+                        <span>Workspace</span>
+                        <a href="/chat">Open workspace</a>
+                        <a href="#product">Compare mode</a>
+                        <a href="#models">Models</a>
+                    </div>
+                    <div class="footer-col">
+                        <span>Project</span>
+                        <a href="#features">Features</a>
+                        <a href="#faq">FAQ</a>
+                        <a href="https://github.com/myousafmarfani/multi-mind-application" target="_blank" rel="noopener noreferrer">GitHub</a>
+                    </div>
+                </nav>
+            </div>
+
+            <div class="footer-wordmark" aria-hidden="true">MultiMind</div>
+
+            <div class="footer-bottom">
+                <p>© <span id="currentYear">2026</span> MultiMind · Open-source project</p>
+                <div class="footer-links">
+                    <a href="#models">Models</a>
+                    <a href="#faq">FAQ</a>
+                    <a href="https://github.com/myousafmarfani/multi-mind-application" target="_blank" rel="noopener noreferrer">GitHub</a>
                 </div>
             </div>
         </div>
     </footer>
-
-    <script src="js/main.js"></script>
 </body>
 </html>
