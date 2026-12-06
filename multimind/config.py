@@ -43,7 +43,7 @@ MODELS: dict[str, ModelConfig] = {
         key="gemini",
         display_name="Gemini",
         provider="Google",
-        model_id="gemini-2.0-flash",
+        model_id="gemini-3.5-flash-lite",
         api_key_env="GEMINI_API_KEY",
         base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
     ),
@@ -80,9 +80,11 @@ MODELS: dict[str, ModelConfig] = {
 # These are free tier models available on each provider's platform.
 FALLBACK_MODELS: dict[str, list[str]] = {
     "gemini": [
-        "gemini-2.0-flash",
-        "gemini-1.5-flash",
-        "gemini-1.5-flash-8b",
+        "gemini-3-flash-preview",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-3.6-flash",
+        "gemini-4-hydrogen",
     ],
     "deepseek": [
         "deepseek/deepseek-chat:free",
